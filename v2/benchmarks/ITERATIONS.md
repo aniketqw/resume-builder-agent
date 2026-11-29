@@ -151,3 +151,44 @@ Reading: irrelevant bullets now add almost nothing, while relevant ones
 still add a clear gain (59% of the step-2b gain is kept). Caveat: the role
 profiles are keyword-list texts, not real postings; the result held, but
 the pool was not tuned.
+
+## Step 9 (pre-registered before any result): LLM review layer
+Idea: a semantic layer beyond similarity. For each requirement in the JD, an
+LLM finds the resume line that supports it, rates the support strong / weak /
+none (related-tool experience may count as weak, with a reason), and lists
+what is missing. The deterministic score stays the headline number; the
+review is a separate output, and is fused into the score only if it clearly
+beats the current numbers.
+
+Design (fixed now):
+ - Module `src/rba/ats/review.py`; reuses the project's `OllamaClient`;
+   temperature 0 (config `ollama.defaults`); cached on disk per
+   (resume, JD, model); schema-validated output.
+ - Every claim must quote a resume line. A "strong"/"weak" claim whose quote
+   is not in the resume text (whitespace/case-normalised) is downgraded to
+   "none" and listed as dropped (same idea as `ats/extract.source_verify`).
+ - Privacy: resumes go only to local models by default. Cloud models (names
+   ending ":cloud") are used only when the caller says the data is public
+   (the benchmark) or RBA_REVIEW_ALLOW_HOSTED=1 is set.
+ - Review score = mean over the verified requirements of strong 1, weak 0.5,
+   none 0.
+Benchmark (same gate machinery, same pairs as the gate panel but a subset
+because each pair needs an LLM call): the first 10 JDs of each of 0xnbk,
+cnamuangtoun, netsol and the first 20 of screening, with the models chain
+glm-5.3:cloud then llama3.1:latest (the model used per pair is recorded).
+Compared against the SHIPPED scorer (step 5) on the same pairs.
+Fusion candidate, fixed now: final = 0.7 x current + 0.3 x review.
+FUSE only if ALL hold ("clearly beats"):
+ (a) headline AUC (mean Good-vs-No over datasets) up by >= +0.02;
+ (b) lower end of the 95% JD-cluster bootstrap interval of that change > 0;
+ (c) no dataset's AUC drops by more than 0.02;
+ (d) mean per-JD AUC does not drop;
+ (e) edit guard (cnamuangtoun, 20 targets, +5 bullets): relevant / irrelevant
+     gain ratio stays >= 5.7 (shipped step 5: 6.3) and a stuffed fake bullet
+     gains no more than a genuine one.
+Otherwise the review stays a separate, non-scoring output. The review alone
+(AUC, per-JD AUC) is reported either way.
+Warning to carry into the results: the public labels were themselves written
+by LLMs, so agreement of an LLM reviewer with them may be inflated
+(self-preference / shared habits); the screening labels are noise-like, so
+they can only show that the layer does not invent signal.
