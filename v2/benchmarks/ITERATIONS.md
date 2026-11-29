@@ -229,3 +229,41 @@ cached per (model, resume, JD) so this analysis is reproducible from
 results/review_cache.json.
 Code: src/rba/ats/review.py (opt-in, nothing imports it), tests/test_review.py,
 benchmarks/run_review.py, analyze_review.py, review_edits.py.
+
+## Trials 10-12 (pre-registered before any result): the remaining improvement list
+Everything proposed after step 9 is tried and measured; only what is viable
+is added. Items that cannot be benchmarked here are not tried: the hand-labelled
+real-resume check needs real resumes from the project owner, and the API route,
+CI smoke test and README are product work, not measurable improvements.
+
+Accept rule v2 (replaces the global-AUC-only rule for these trials, as
+proposed in the improvement list; steps 1-9 keep the rule they were run under).
+A change is VIABLE only if ALL hold, on the evaluation panel (the 1,557-pair
+gate panel):
+ (a) mean per-JD AUC over the four datasets (ranking within a job, which is
+     what an ATS does) improves by >= +0.005;
+ (b) the global headline AUC does not drop by more than 0.01;
+ (c) no dataset's per-JD AUC drops by more than 0.02;
+ (d) where the change touches bullet behaviour, the cnamuangtoun edit test
+     keeps the relevant/irrelevant gain ratio >= 5.7 and the relevant gain
+     >= 50% of the current +1.22 points.
+Trials that change a threshold or weight are tuned ONLY on a separate tuning
+panel (different JDs: ranks 31-60 of the deterministic JD ordering of each
+dataset, ranks 101-200 for screening) and confirmed once on the evaluation
+panel, so the confirmation is not tuned-on data.
+
+Trial A, deterministic skill extraction. Re-extraction noise (same model, new
+run) moved one dataset's AUC by ~0.06 in step 2a, larger than most changes
+tested. Send temperature 0 and a fixed seed, extract every panel JD twice,
+compare. VIABLE if (i) >= 95% of JDs give identical lists across the two runs
+and (ii) the re-extracted panel's headline is not worse than the shipped
+number by more than 0.01 (the lists change, so this is a new reference, not a
+claimed gain; the gain is reproducibility).
+Trial B, tune specificity. Grid on the tuning panel: weight {0.25, 0.5, 0.75,
+1.0} x unrelated postings K {3, 5}; pick the best by (a)-(d)'s primary metric,
+confirm on the evaluation panel under rule v2.
+Trial C, padding and JD-copy defences. Two untested gaming moves: a 60-word
+irrelevant bullet, and a bullet that is a sentence copied verbatim from the JD.
+If either gains more than a genuine relevant bullet under the shipped scorer,
+a guard is tried (ignore bullets that largely copy a JD sentence); VIABLE if it
+brings the copy bullet's gain to <= the genuine bullet's gain and passes (a)-(d).
