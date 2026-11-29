@@ -16,6 +16,7 @@ Rejected steps are reverted and still recorded here.
 | 2a' | Same, original glm-first model chain (vs 2b) | 0.7144 | -0.008 (-0.050, +0.020) | REJECT (cnamuangtoun -0.058); reverted |
 | 2b | Alias-table fallback when a JD has no LLM skills | 0.7221 | +0.012 (-0.005, +0.033) | ACCEPT |
 | 3 | Alias-aware matching of LLM skills in the resume | 0.7108 | -0.011 (-0.019, -0.003) | REJECT; reverted |
+| 4 | Dense-heavier weights 0.7/0.2/0.1 (was 0.5/0.2/0.3) | 0.7057 | -0.016 (-0.045, +0.014) | REJECT; reverted |
 
 ## Step 1: wire the fixes into the product scorer
 `RBA_SCORER=improved` (default off) makes `_score_from_parts` use the
@@ -61,3 +62,12 @@ the literal phrase match. Panel result vs step 2b: headline 0.7221 ->
 interval is below zero. Reverted. Reading: the extra matches lift skills
 scores on resumes that do not fit as well as on ones that do, so recall went
 up and separation went down. A literal match is the stricter evidence.
+
+## Step 4: rebalance channel weights
+Candidate fixed in advance: dense 0.7, keyword 0.2, skills 0.1, motivated by
+the earlier finding that dense alone nearly matches the full score. Panel
+vs step 2b: headline 0.7221 -> 0.7057; 0xnbk 0.816 -> 0.800 (Spearman 0.392 ->
+0.371, the dataset the weights were fitted on), cnamuangtoun 0.791 -> 0.755,
+netsol 0.856 -> 0.868, screening 0.427 -> 0.400. REJECT, default weights
+kept. Reading: skills still adds separation once it is LLM-sourced with the
+alias fallback; the earlier "skills adds little" came from the shortcut skills.
