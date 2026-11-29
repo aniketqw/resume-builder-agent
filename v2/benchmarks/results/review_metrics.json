@@ -1,0 +1,106 @@
+{
+ "pairs_used": 461,
+ "pairs_missing": 2,
+ "models": {
+  "glm-5.3:cloud": 456,
+  "llama3.1:latest": 5
+ },
+ "unverified_claim_rate": 0.008285714285714285,
+ "spearman_review_vs_current": 0.6190737801733773,
+ "current": {
+  "0xnbk": {
+   "n": 153,
+   "auc_good_vs_no": 0.6643975493533015,
+   "spearman": 0.12643358522904471,
+   "per_jd_auc": 0.8555555555555556
+  },
+  "cnamuangtoun": {
+   "n": 158,
+   "auc_good_vs_no": 0.6963440860215053,
+   "per_jd_auc": 0.8791666666666667
+  },
+  "netsol": {
+   "n": 84,
+   "auc_good_vs_no": 0.8506493506493507,
+   "spearman": 0.44853224394107694,
+   "per_jd_auc": 1.0
+  },
+  "screening": {
+   "n": 66,
+   "auc_good_vs_no": 0.2905092592592593,
+   "per_jd_auc": 0.75
+  },
+  "headline": 0.6254750613208542
+ },
+ "review_alone": {
+  "0xnbk": {
+   "n": 153,
+   "auc_good_vs_no": 0.59428182437032,
+   "spearman": 0.1042999026679636,
+   "per_jd_auc": 0.7077380952380953
+  },
+  "cnamuangtoun": {
+   "n": 158,
+   "auc_good_vs_no": 0.5043010752688172,
+   "per_jd_auc": 0.816687925170068
+  },
+  "netsol": {
+   "n": 84,
+   "auc_good_vs_no": 0.5216450216450217,
+   "spearman": 0.4957597479542759,
+   "per_jd_auc": 0.9924242424242424
+  },
+  "screening": {
+   "n": 66,
+   "auc_good_vs_no": 0.5329861111111112,
+   "per_jd_auc": 0.5208333333333333
+  },
+  "headline": 0.5383035080988174
+ },
+ "fused_0.7_0.3": {
+  "0xnbk": {
+   "n": 153,
+   "auc_good_vs_no": 0.640571817562968,
+   "spearman": 0.12747070889897721,
+   "per_jd_auc": 0.7956349206349206
+  },
+  "cnamuangtoun": {
+   "n": 158,
+   "auc_good_vs_no": 0.5737634408602151,
+   "per_jd_auc": 0.8543792517006803
+  },
+  "netsol": {
+   "n": 84,
+   "auc_good_vs_no": 0.7478354978354979,
+   "spearman": 0.5499882588305791,
+   "per_jd_auc": 1.0
+  },
+  "screening": {
+   "n": 66,
+   "auc_good_vs_no": 0.30902777777777785,
+   "per_jd_auc": 0.71875
+  },
+  "headline": 0.5677996335091147
+ },
+ "per_jd_auc_mean": {
+  "current": 0.8711805555555556,
+  "review": 0.7594208990414346,
+  "fused": 0.8421910430839002
+ },
+ "fusion_vs_current": {
+  "delta_headline": -0.05767542781173951,
+  "worst_dataset_delta": -0.12258064516129019,
+  "ci95": [
+   -0.11486578980173187,
+   0.03507466634631911
+  ],
+  "decision": "REJECT"
+ },
+ "criteria_a_to_d": {
+  "a_headline_up_at_least_0.02": false,
+  "b_ci_lower_above_0": false,
+  "c_no_dataset_drops_over_0.02": false,
+  "d_mean_per_jd_auc_not_down": false
+ },
+ "criteria_a_to_d_all_pass": false
+}

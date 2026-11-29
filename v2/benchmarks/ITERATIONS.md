@@ -19,6 +19,7 @@ Rejected steps are reverted and still recorded here.
 | 4 | Dense-heavier weights 0.7/0.2/0.1 (was 0.5/0.2/0.3) | 0.7057 | -0.016 (-0.045, +0.014) | REJECT; reverted |
 | 5 | Specificity: score minus 0.5 x mean score vs 3 unrelated JDs | 0.7231 | +0.001 (-0.014, +0.017) | REJECT by rule (fails lower bound); strong on edit guard, see below; kept as experiment only |
 | 5p | Step 5 shipped in the product path (unrelated JDs = built-in role profiles) | 0.7379 | +0.016 (-0.015, +0.048) | SHIPPED by user decision (misses the rule's lower bound only) |
+| 9 | LLM review layer fused 0.7 x shipped + 0.3 x review (461 pairs) | 0.6255 -> 0.5678 | -0.058 (-0.115, +0.035) | REJECT fusion (all of a-d fail); review kept as a separate non-scoring output |
 | 6 | Dense = mean of 3 best chunk cosines (RBA_DENSE_POOL=topk) | 0.7183 | -0.004 (-0.010, +0.001) | REJECT; reverted |
 | 7 | Out-of-sample check of the stuffing and validity guards | n/a | n/a | PASS (no change needed) |
 | 8 | Calibration as a band (10th-90th percentile of residuals) | n/a | n/a | REJECT; reverted |
@@ -192,3 +193,39 @@ Warning to carry into the results: the public labels were themselves written
 by LLMs, so agreement of an LLM reviewer with them may be inflated
 (self-preference / shared habits); the screening labels are noise-like, so
 they can only show that the layer does not invent signal.
+
+### Step 9 results (review layer; benchmark subset of 463 pairs, 461 usable)
+Reviews: 456 by glm-5.3:cloud, 5 by llama3.1 (fallback), 2 failed; 29 of 3,500
+claims (0.8%) had a quote not in the resume and were downgraded by the
+verifier. Compared with the SHIPPED scorer on the same pairs (AUC Good vs No):
+                      headline  0xnbk  cnamuangtoun  netsol  screening
+  shipped scorer       0.626    0.664     0.696      0.851     0.291
+  review alone         0.538    0.594     0.504      0.522     0.533
+  fused 0.7 / 0.3      0.568    0.641     0.574      0.748     0.309
+Per-JD AUC (mean over datasets): shipped 0.871, review 0.760, fused 0.844.
+Spearman(review, shipped) = 0.62. Criteria: (a) headline +0.02: no (-0.058);
+(b) CI lower bound > 0: no (-0.115); (c) no dataset down > 0.02: no (netsol
+-0.103, cnamuangtoun -0.122); (d) per-JD AUC not down: no. => do not fuse.
+Mean review score by tier: 0xnbk No 0.352 / Potential 0.393 / Good 0.406;
+cnamuangtoun 0.436 / 0.570 / 0.410; screening ~0.86 for both select and reject
+(the reviewer is lenient on resumes written for the role).
+Edit guard (e), cnamuangtoun, 20 targets, +5 bullets (score points):
+                        shipped   review alone   fused
+  relevant bullets        +1.90      +8.1         +3.77
+  irrelevant bullets      -0.14      +5.6         +1.59
+  relevant/irrelevant      n/a        1.44x        2.37x   (needs >= 5.7: fails)
+  one genuine / stuffed   +0.61/+0.07  +2.19/+1.56  +1.08/+0.52
+The review layer is itself padding-prone: irrelevant bullets earn about 70% of
+the relevant gain, because off-topic text still gets "weak" support from
+related-looking lines. So fusing it would undo what step 5 fixed.
+Reading and caveats: the review's reasons are readable and mostly sensible
+(e.g. "shows RESTful API development but in Java, no Python"), and it lists
+missing requirements, which similarity cannot. It is not a good ranker on
+these labels. The labels are themselves LLM-written, so agreement with them
+could have been inflated, and the review still agreed little; the screening
+labels are noise-like. Subset only (463 pairs, 10-20 JDs per dataset): wide
+intervals. The cloud model is non-deterministic across runs; results are
+cached per (model, resume, JD) so this analysis is reproducible from
+results/review_cache.json.
+Code: src/rba/ats/review.py (opt-in, nothing imports it), tests/test_review.py,
+benchmarks/run_review.py, analyze_review.py, review_edits.py.

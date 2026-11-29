@@ -1,0 +1,28 @@
+{
+ "targets_used": 20,
+ "cur": {
+  "rel5": 1.903270006085155,
+  "irr5": -0.13942691453953282,
+  "genuine1": 0.6059895853822594,
+  "stuffed1": 0.06873788229996033,
+  "ratio_rel5_over_irr5": null
+ },
+ "rev": {
+  "rel5": 8.125,
+  "irr5": 5.625,
+  "genuine1": 2.1875,
+  "stuffed1": 1.5625,
+  "ratio_rel5_over_irr5": 1.4444444444444444
+ },
+ "fused": {
+  "rel5": 3.769789004259607,
+  "irr5": 1.589901159822327,
+  "genuine1": 1.0804427097675813,
+  "stuffed1": 0.5168665176099723,
+  "ratio_rel5_over_irr5": 2.3710838758560846
+ },
+ "criterion_e": {
+  "fused_ratio_at_least_5.7": false,
+  "stuffed_not_above_genuine": true
+ }
+}

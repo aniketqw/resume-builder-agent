@@ -402,3 +402,21 @@ real bug: the validity guard refused every JD under 15 words (14% of pairs); min
 to 8 words (`improved.MIN_WORDS`), though that threshold was set after seeing that data.
 Open: make skill extraction deterministic (temperature 0) before judging extraction changes;
 hand-label 50-100 real resumes, the only check that a higher score means a better candidate.
+
+**Step 9, LLM review layer (a separate output beside the score).** New opt-in module
+`src/rba/ats/review.py`: for each JD requirement an LLM finds the supporting resume line and rates
+it strong / weak / none, with a reason and a missing-requirements list. Constraints: temperature 0
+via the project's `OllamaClient`, disk-cached per (model, resume, JD), every claim must quote the
+resume or it is downgraded to "none" (`verify`, same idea as `source_verify`), resumes go to local
+models only unless the data is declared public (benchmark) or `RBA_REVIEW_ALLOW_HOSTED=1`.
+Rule fixed in advance and committed before any result: fuse (0.7 shipped + 0.3 review) only if the
+headline AUC rises >= +0.02 with CI lower bound > 0, no dataset drops > 0.02, per-JD AUC does not
+drop, and the relevant/irrelevant bullet gain ratio stays >= 5.7. Measured on 461 public pairs:
+shipped scorer 0.626, review alone 0.538, fused 0.568; per-JD AUC 0.871 / 0.760 / 0.844. The edit
+test showed the review is padding-prone (irrelevant +5.6 vs relevant +8.1 points; fused ratio 2.37).
+Decision: REJECT fusion (all four ranking criteria and the edit guard fail); keep the review as a
+non-scoring explanation output. Two problems found while building it: glm-5.3:cloud ignores
+Ollama's `format` and answers in markdown (fixed by asking for a JSON shape in the prompt), and a
+3-failure circuit breaker permanently demoted the run to the slow local model (changed to a 90 s
+cool-down). Public labels are LLM-written, so agreement could be inflated; it still agreed little.
+

@@ -445,6 +445,9 @@ P5 Requirement-by-requirement matching.
           (0.014% of genuine bullets flagged; 93.6% of stuffed caught)
   Step 8  Calibration as an 80% band ....................... REJECT
           (covers 66%, width 54 label points)
+  Step 9  LLM review layer fused 0.7/0.3 ................ 0.626 -> 0.568 REJECT
+          (review alone 0.538; padding-prone: irrelevant bullets earn ~70% of the
+          relevant gain). Kept as a separate, readable, non-scoring output.
   Net: steps 1, 2b and 5 changed the shipped behaviour (all behind
   RBA_SCORER=improved, default off). Most ideas that looked reasonable did
   not survive measurement, which is the point of the loop.

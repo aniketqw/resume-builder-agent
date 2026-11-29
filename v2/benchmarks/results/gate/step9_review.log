@@ -1,0 +1,34 @@
+Fetching 1031 files:   0%|          | 0/1031 [00:00<?, ?it/s]Fetching 1031 files:  75%|███████▍  | 769/1031 [00:00<00:00, 7657.38it/s]Fetching 1031 files: 100%|██████████| 1031/1031 [00:00<00:00, 8000.25it/s]
+463 pairs to review; cache /Users/aniketsaxena/Documents/p/from_aug_1/p2/resume-builder-agent/.claude/worktrees/ats-resume-job-benchmarks-ea8d96/v2/benchmarks/results/review_cache.json
+  20/463 failed=0 cloud=20 283s
+review via glm-5.3:cloud failed: 
+review via glm-5.3:cloud failed: 
+  40/463 failed=0 cloud=39 857s
+review via glm-5.3:cloud failed: ollama 502: {"error":"Post \"https://ollama.com:443/api/chat?ts=1795940328\": unexpected EOF"}
+review via glm-5.3:cloud failed: ollama 502: {"error":"Post \"https://ollama.com:443/api/chat?ts=1795940361\": unexpected EOF"}
+review via llama3.1:latest failed: 
+review via llama3.1:latest failed: 
+  60/463 failed=2 cloud=55 1355s
+  80/463 failed=2 cloud=75 1567s
+  100/463 failed=2 cloud=95 1796s
+review via glm-5.3:cloud failed: 
+  120/463 failed=2 cloud=114 2205s
+  140/463 failed=2 cloud=134 2426s
+  160/463 failed=2 cloud=154 2642s
+  180/463 failed=2 cloud=174 2760s
+  200/463 failed=2 cloud=194 2932s
+  220/463 failed=2 cloud=214 3104s
+  240/463 failed=2 cloud=234 3300s
+  260/463 failed=2 cloud=254 3484s
+  280/463 failed=2 cloud=274 3813s
+  300/463 failed=2 cloud=294 4140s
+  320/463 failed=2 cloud=314 4375s
+  340/463 failed=2 cloud=334 4600s
+review via glm-5.3:cloud failed: 
+  360/463 failed=2 cloud=353 4944s
+  380/463 failed=2 cloud=373 5091s
+  400/463 failed=2 cloud=393 5265s
+  420/463 failed=2 cloud=413 5411s
+  440/463 failed=2 cloud=433 5517s
+  460/463 failed=2 cloud=453 5602s
+done: 463 reviews, 2 failed, 456 by cloud model, 5608s
