@@ -169,6 +169,17 @@ def rescore(doc: ResumeDoc, jd_text: str, *, required_skills: list[str] | None =
     """
     from ..ats import improved
     doc = improved.prepare_doc(doc, jd_text)
+    if improved.specificity_enabled() and not improved.in_specificity():
+        # the generic-baseline adjustment lives in score_many; go through it so
+        # `rescore` and `score_many` still agree exactly
+        from ..ats.batch import Candidate, score_many
+        from .chunking import document_chunks
+        only = score_many([Candidate(id="", text=doc.as_text(), skills=doc.skills(),
+                                     chunks=tuple(document_chunks(doc)))], jd_text,
+                          required_skills=required_skills or [],
+                          preferred_skills=preferred_skills or [],
+                          use_dense=use_dense, cache=cache)[0]
+        return only.raw, dict(only.channels)
     text = doc.as_text()
     corpus = list(background_corpus())
     dense = None

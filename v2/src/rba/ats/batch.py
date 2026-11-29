@@ -355,4 +355,8 @@ def score_many(candidates: list[Candidate], jd_text: str, *,
                                              for k in ("dense", "lexical", "skills")}))
         results.append(Scored(id=candidate.id, raw=raw, channels=channels,
                               weights_used=dict(fused.weights_used)))
+    from . import improved        # opt-in (RBA_SCORER=improved); a no-op otherwise
+    if improved.specificity_enabled() and not improved.in_specificity():
+        results = improved.apply_specificity(results, candidates, jd_text, required,
+                                             preferred, use_dense, cache)
     return results

@@ -22,9 +22,13 @@ def test_defaults_are_off():
 
 def test_default_modules_do_not_import_improved_at_module_level():
     import importlib
-    for name in ("rba.ats.batch", "rba.ats.fusion", "rba.ats.score"):
+    for name in ("rba.ats.fusion", "rba.ats.score"):
         src = open(importlib.import_module(name).__file__).read()
         assert "improved" not in src, f"{name} must not depend on the opt-in module"
+    # batch / attribution hook in lazily (inside functions) and only act under the switch
+    for name in ("rba.ats.batch", "rba.resume.attribution"):
+        src = open(importlib.import_module(name).__file__).read()
+        assert "\nfrom . import improved" not in src and "\nfrom ..ats import improved" not in src
 
 
 def test_default_scoring_unchanged_and_switch_routes_to_improved(monkeypatch):
@@ -125,3 +129,20 @@ def test_alias_fallback_gives_skills_channel_when_llm_has_none(monkeypatch):
     monkeypatch.delenv("RBA_SKILLS_FALLBACK")
     _, on = improved.score_parts(None, resume, jd, ["python", "aws", "docker"], [], [])
     assert "skills" not in off and 0.0 < on["skills"] < 1.0
+
+
+def test_specificity_off_by_default_and_switchable(monkeypatch):
+    monkeypatch.delenv("RBA_SCORER", raising=False)
+    assert not improved.specificity_enabled()
+    monkeypatch.setenv("RBA_SCORER", "improved")
+    assert improved.specificity_enabled()
+    monkeypatch.setenv("RBA_SPECIFICITY", "off")
+    assert not improved.specificity_enabled()
+
+
+def test_distractors_are_deterministic_and_unrelated():
+    jd = "We need a Python data engineer with AWS and Docker to build data pipelines."
+    a, b = improved.distractor_jds(jd), improved.distractor_jds(jd)
+    assert a == b and len(a) == improved.SPEC_K
+    mine = set(tokenize(jd))
+    assert all(len(mine & set(tokenize(d))) / len(mine | set(tokenize(d))) <= 0.35 for d in a)

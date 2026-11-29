@@ -34,6 +34,7 @@ import re
 import threading
 import urllib.request
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -466,3 +467,75 @@ def score_parts(dense, text: str, jd_text: str, resume_skills, required, preferr
         if found:
             skills = weighted_jaccard(resume_skills, required=found, preferred=[]).score
     return fuse({"dense": dense, "lexical": bm25_capped(text, jd_text), "skills": skills})
+
+
+# --------------------------------------------------------------------------
+# specificity: a score only counts for what is specific to THIS job
+# --------------------------------------------------------------------------
+# Irrelevant text raises a resume's similarity to almost any job description.
+# So the same resume is also scored against a few unrelated job descriptions
+# and half of their average is subtracted. Measured (ITERATIONS.md step 5):
+# the relevant / irrelevant bullet gain ratio goes from 1.6x to 2.6x and
+# ranking within a job improves on every dataset.
+
+SPEC_K = 3
+SPEC_WEIGHT = 0.5
+_inner = threading.local()
+
+
+def specificity_enabled() -> bool:
+    """On with RBA_SCORER=improved unless RBA_SPECIFICITY=off."""
+    return improved_enabled() and os.environ.get("RBA_SPECIFICITY", "on").strip().lower() != "off"
+
+
+def in_specificity() -> bool:
+    return getattr(_inner, "active", False)
+
+
+@lru_cache(maxsize=1)
+def _pool() -> tuple[str, ...]:
+    """Unrelated-job pool: the built-in role profiles' stand-in postings."""
+    from ..resume.role_target import role_to_target
+    from ..scoring import load_roles
+    return tuple(role_to_target(r, k).jd_text for k, r in sorted(load_roles().items()))
+
+
+def distractor_jds(jd_text: str, k: int = SPEC_K) -> list[str]:
+    """k pool postings that do not look like `jd_text`, chosen deterministically
+    from its hash so a score never changes between runs."""
+    pool = _pool()
+    mine = set(tokenize(jd_text))
+    start = int(hashlib.sha256(jd_text.encode()).hexdigest(), 16) % max(len(pool), 1)
+    out: list[str] = []
+    for j in range(len(pool)):
+        cand = pool[(start + 7 * j) % len(pool)]
+        theirs = set(tokenize(cand))
+        if mine and theirs and len(mine & theirs) / len(mine | theirs) > 0.35:
+            continue                      # same kind of job: not a fair "generic" baseline
+        if cand not in out:
+            out.append(cand)
+        if len(out) == k:
+            break
+    return out
+
+
+def apply_specificity(results, candidates, jd_text, required, preferred, use_dense, cache):
+    """`results` (from score_many) with the generic-baseline share removed."""
+    from dataclasses import replace
+
+    from .batch import score_many
+    others = distractor_jds(jd_text)
+    if not others:
+        return results
+    _inner.active = True
+    try:
+        generic = [0.0] * len(results)
+        for other in others:
+            for i, s in enumerate(score_many(candidates, other, required_skills=[],
+                                             preferred_skills=[], use_dense=use_dense,
+                                             cache=cache)):
+                generic[i] += SPEC_WEIGHT * s.raw / len(others)
+    finally:
+        _inner.active = False
+    return [r if not r.channels else replace(r, raw=max(0.0, min(1.0, r.raw - g)))
+            for r, g in zip(results, generic, strict=True)]

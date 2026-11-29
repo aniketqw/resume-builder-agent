@@ -432,7 +432,10 @@ P5 Requirement-by-requirement matching.
   Step 3  Alias-aware matching of LLM skills ............... 0.711  REJECT
   Step 4  Dense-heavier weights 0.7/0.2/0.1 ................ 0.706  REJECT
   Step 5  Specificity (minus score vs 3 unrelated JDs) ..... 0.723  REJECT
-          by the rule (+0.001, lower bound -0.014), BUT within-JD ranking
+          by the rule (+0.001, lower bound -0.014); SHIPPED anyway by the
+          project owner's decision, product version: 0.738, irrelevant
+          bullets +1.28 -> +0.19 points (relevant/irrelevant 1.6x -> 6.3x).
+          Original experiment: within-JD ranking
           improved on all four datasets and the relevant/irrelevant bullet
           gain ratio rose from 1.63x to 2.56x. Most promising lead; the
           open question is whether the rule should also score per-JD AUC
@@ -442,7 +445,7 @@ P5 Requirement-by-requirement matching.
           (0.014% of genuine bullets flagged; 93.6% of stuffed caught)
   Step 8  Calibration as an 80% band ....................... REJECT
           (covers 66%, width 54 label points)
-  Net: only steps 1 and 2b changed the shipped behaviour (both behind
+  Net: steps 1, 2b and 5 changed the shipped behaviour (all behind
   RBA_SCORER=improved, default off). Most ideas that looked reasonable did
   not survive measurement, which is the point of the loop.
 

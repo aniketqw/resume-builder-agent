@@ -18,6 +18,7 @@ Rejected steps are reverted and still recorded here.
 | 3 | Alias-aware matching of LLM skills in the resume | 0.7108 | -0.011 (-0.019, -0.003) | REJECT; reverted |
 | 4 | Dense-heavier weights 0.7/0.2/0.1 (was 0.5/0.2/0.3) | 0.7057 | -0.016 (-0.045, +0.014) | REJECT; reverted |
 | 5 | Specificity: score minus 0.5 x mean score vs 3 unrelated JDs | 0.7231 | +0.001 (-0.014, +0.017) | REJECT by rule (fails lower bound); strong on edit guard, see below; kept as experiment only |
+| 5p | Step 5 shipped in the product path (unrelated JDs = built-in role profiles) | 0.7379 | +0.016 (-0.015, +0.048) | SHIPPED by user decision (misses the rule's lower bound only) |
 | 6 | Dense = mean of 3 best chunk cosines (RBA_DENSE_POOL=topk) | 0.7183 | -0.004 (-0.010, +0.001) | REJECT; reverted |
 | 7 | Out-of-sample check of the stuffing and validity guards | n/a | n/a | PASS (no change needed) |
 | 8 | Calibration as a band (10th-90th percentile of residuals) | n/a | n/a | REJECT; reverted |
@@ -127,3 +128,26 @@ half. Criterion fixed in advance: coverage of the nominal 80% band within
 labels span ~70). Too wide to inform and still over-confident, so not
 shipped. The point calibration (error 20.2 vs 22.3 for the mean) remains the
 only usable result; it is weak.
+
+## Step 5, shipped version (user decision: keep step 5)
+The rule rejected step 5 (lower bound -0.014 vs the -0.01 limit); the project
+owner decided to keep it because it fixes the problem it targets. The version
+measured above used other datasets' JDs as the "unrelated" ones, which the
+product does not have, so it was re-implemented in the product path
+(`improved.apply_specificity`, hooked into `score_many` and `rescore`, active
+only under RBA_SCORER=improved, RBA_SPECIFICITY=off disables) with the 22
+built-in role profiles as the pool (3 chosen deterministically per JD,
+skipping ones that resemble the JD), and re-measured.
+Gate vs step 2b: headline 0.7221 -> 0.7379 (+0.016, CI -0.015..+0.048).
+AUC per dataset: 0xnbk 0.816 -> 0.842 (Spearman 0.392 -> 0.427),
+cnamuangtoun 0.791 -> 0.811, netsol 0.856 -> 0.854, screening 0.427 -> 0.444.
+Edit test E1 (cnamuangtoun, 81 pairs), gain in score points:
+                       baseline   step 2b   shipped step 5
+  +5 relevant bullets     +4.26    +2.08      +1.22
+  +5 irrelevant bullets   +3.54    +1.28      +0.19
+  relevant / irrelevant    1.2x     1.6x       6.3x
+  stuffed fake bullet     +0.73    +0.04      +0.03
+Reading: irrelevant bullets now add almost nothing, while relevant ones
+still add a clear gain (59% of the step-2b gain is kept). Caveat: the role
+profiles are keyword-list texts, not real postings; the result held, but
+the pool was not tuned.

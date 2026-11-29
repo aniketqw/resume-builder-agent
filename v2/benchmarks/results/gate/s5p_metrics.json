@@ -1,0 +1,39 @@
+{
+ "name": "s5p",
+ "scorer": "improved",
+ "metrics": {
+  "0xnbk": {
+   "n": 465,
+   "auc_good_vs_no": 0.8423937245230022,
+   "spearman": 0.4267272552355885,
+   "per_jd_auc": 0.8428204982152352
+  },
+  "cnamuangtoun": {
+   "n": 483,
+   "auc_good_vs_no": 0.8108181571079098,
+   "per_jd_auc": 0.9163424096032792
+  },
+  "netsol": {
+   "n": 339,
+   "auc_good_vs_no": 0.854139534883721,
+   "spearman": 0.48154383304131865,
+   "per_jd_auc": 0.9912280701754387
+  },
+  "screening": {
+   "n": 270,
+   "auc_good_vs_no": 0.444078947368421,
+   "per_jd_auc": 0.5923333333333334
+  },
+  "headline": 0.7378575909707634
+ },
+ "vs": {
+  "ref": "s2b",
+  "delta_headline": 0.01576390745811429,
+  "worst_dataset_delta": -0.0014883720930232158,
+  "ci95": [
+   -0.015063616058664294,
+   0.0478481593217218
+  ],
+  "decision": "REJECT"
+ }
+}
