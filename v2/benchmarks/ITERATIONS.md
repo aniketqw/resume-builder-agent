@@ -365,3 +365,61 @@ exact and the lightly edited copy), but the data cannot tell a pasted sentence f
 a genuine match; separating them needs resume history (what the candidate added
 since the last version) or real-resume labels, not a better text test.
 Kept: benchmarks/check_copy.py (flag-rate measurement). Hole remains documented.
+
+## Trials E-G (pre-registered 2026-11-30, before any result)
+Common rule: rule v2 (decide_v2) vs the shipped scorer (gate run s5p), plus the
+edit guard (relevant >= +0.61, ratio >= 5.7x) and the gaming test must not get
+worse than shipped (copy +2.88, light edit +2.39, genuine +0.50).
+
+### Trial F (pre-registered): learned channel weights
+Channel weights (dense, lexical, skills), non-negative, summing to 1, on a 0.05
+grid. Fitted ONLY on the tuning panel (gate --panel tune): pick the grid point
+with the highest mean within-job AUC over the four datasets. Specificity stays
+on at weight 0.5 (distractor scores re-fused with the same weights). The single
+chosen point is then checked once on the evaluation panel with the common rule.
+A sanity check must first reproduce s5p's eval metrics with the shipped weights
+(0.5/0.2/0.3) from the dumped channels, to within 0.002 headline.
+
+### Trial E (pre-registered stop check): corroboration-gated copy guard -- STOPPED
+Stop condition fixed in the plan: if netsol Good-vs-No AUC scored WITHOUT copied
+bullets falls below 0.75, gating on the "without" score cannot rescue it. That
+score already exists: Trial D's gate run (d_copydrop) is exactly the shipped
+scorer with copied bullets removed: netsol AUC 0.279. Condition met; not built.
+Reading: netsol's Good resumes carry their match in the copied lines themselves,
+so "the rest of the resume must back it up" removes their evidence too.
+
+### Trial G (pre-registered): local cross-encoder as an extra signal
+Model: Xenova/bge-reranker-base, int8 ONNX (279 MB), CPU, local only.
+Input: query = JD truncated to 256 tokens; passages = the resume split into
+200-word windows; reranker signal = mean sigmoid of the top-2 window logits.
+Combined score = (1 - w) * shipped score + w * reranker signal, with w in
+{0, 0.1, 0.2, 0.3, 0.4, 0.5} chosen ONLY on the tuning panel (highest mean
+within-job AUC), then checked once on the evaluation panel with the common rule.
+Extra: reject if scoring time per resume exceeds 5x the shipped scorer's.
+
+Trial F results (benchmarks/fit_weights.py; sanity: shipped weights reproduce s5p
+headline 0.7379 exactly from dumped channels).
+  tuning panel, 0.05 simplex grid, mean within-job AUC:
+    shipped 0.5/0.2/0.3          0.6953 (headline 0.6407)
+    best    0.3/0.4/0.3 (dense/lexical/skills)  0.7044 (headline 0.6475)
+    next four best: very different mixes (0.05/0.75/0.2, 0.75/0.15/0.1, ...) within 0.001
+  evaluation panel, best weights vs shipped: within-job AUC -0.0145, headline -0.0241,
+    worst dataset -0.0214 -> rule v2 FAIL.
+Decision: REJECTED; weights stay 0.5/0.2/0.3. The landscape is flat (+0.009 on the
+tuning panel from the best of 231 points, which does not transfer), so the
+channel mix is not where the remaining headroom is.
+
+Trial G results (benchmarks/rerank.py; bge-reranker-base int8, ~0.76 s per pair on CPU):
+  reranker signal alone, eval panel: headline AUC 0.512 (chance), within-job 0.407
+  tuning panel blend weight: 0.0 -> 0.6953, 0.1 -> 0.7059, 0.2 -> 0.6731, 0.3 -> 0.6155,
+    0.4 -> 0.5838, 0.5 -> 0.5600 (within-job AUC); chosen w = 0.1
+  evaluation panel, w = 0.1 vs shipped: within-job -0.0224, headline -0.0498,
+    worst dataset -0.0322 -> rule v2 FAIL
+Decision: REJECTED. A generic web-passage reranker carries no usable signal on
+resume-vs-JD text (alone it is at chance), and the +0.011 it gave on the tuning
+panel at w=0.1 did not transfer. Nothing added to src/.
+
+### Summary of trials D-G
+None viable: D (copy detector) inverts netsol, E stopped at its pre-registered
+check, F (learned weights) and G (cross-encoder) fail rule v2 on the evaluation
+panel. The shipped scorer is unchanged.

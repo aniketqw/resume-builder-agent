@@ -440,3 +440,9 @@ nothing was added.**
 
 ### Trial D (JD-copy detector) -- rejected
 Order-agnostic containment detector (>=80% of a bullet's content words inside one JD sentence). Kills pasted and lightly edited copies (+2.88/+2.39 -> 0.00) but netsol AUC falls 0.854 -> 0.279 because its Good resumes echo the JD; gate headline 0.7379 -> 0.5942, rule v2 FAIL. Cap variant does nothing. Reverted; benchmarks/check_copy.py kept. Full detail in benchmarks/ITERATIONS.md.
+
+### Trial F (learned channel weights) -- rejected
+Grid of 231 weightings fitted on the tuning panel; best gains only +0.009 within-job AUC there and loses 0.014 on the evaluation panel (rule v2 FAIL). Flat landscape; weights stay 0.5/0.2/0.3. Trial E stopped at its pre-registered check (netsol AUC without copied bullets 0.279). See benchmarks/ITERATIONS.md.
+
+### Trial G (local cross-encoder channel) -- rejected
+bge-reranker-base int8, blended at w=0.1 (best on tuning panel, +0.011 there): evaluation panel within-job -0.022, headline -0.050, rule v2 FAIL. The reranker alone scores at chance (0.512). Nothing added to src/. D-G all rejected; shipped scorer unchanged.
