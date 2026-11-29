@@ -420,3 +420,20 @@ Ollama's `format` and answers in markdown (fixed by asking for a JSON shape in t
 3-failure circuit breaker permanently demoted the run to the slow local model (changed to a 90 s
 cool-down). Public labels are LLM-written, so agreement could be inflated; it still agreed little.
 
+**Trials 10-12 (everything left on the improvement list that could be benchmarked; rules written
+down first, accept rule v2 = ranking within a job first plus the padding guard). None viable, so
+nothing was added.**
+- *Deterministic skill extraction:* temperature 0 + seed gave identical lists for 3% of JDs on the
+  cloud model and 95% on local llama3.1, but whole-panel scoring with the local lists dropped the
+  headline 0.738 -> 0.686. Not adopted; reproducibility stays via the frozen skills cache.
+- *Specificity weight/K (tuned on a separate tuning panel, confirmed on the evaluation panel):* 0.35 and
+  0.25 rank slightly better within a job (+0.009, +0.006) but cut the relevant/irrelevant bullet gain
+  ratio from 6.3x to 2.8x and 2.2x (needs 5.7x). Weight 0.5 stays. On the tuning panel specificity
+  off scored higher than 0.5, so its ranking effect is not consistent; it is justified by padding.
+- *Gaming:* a sentence copied verbatim from the JD gains +2.88 points (genuine bullet +0.50), a real
+  hole. A trigram copy-guard removes it (and 0 of 50,305 genuine bullets on two datasets are hit)
+  but flags 7.8% of netsol bullets (its resumes echo the JD), drops the gate headline to 0.595, and is
+  evaded by dropping every 4th word (+2.39). Reverted; a semantic detector is the open item.
+- Not tried: the hand-labelled real-resume check (needs the owner's resumes) and product items
+  (review API route, CI smoke test, README switches).
+

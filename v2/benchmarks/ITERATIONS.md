@@ -20,6 +20,9 @@ Rejected steps are reverted and still recorded here.
 | 5 | Specificity: score minus 0.5 x mean score vs 3 unrelated JDs | 0.7231 | +0.001 (-0.014, +0.017) | REJECT by rule (fails lower bound); strong on edit guard, see below; kept as experiment only |
 | 5p | Step 5 shipped in the product path (unrelated JDs = built-in role profiles) | 0.7379 | +0.016 (-0.015, +0.048) | SHIPPED by user decision (misses the rule's lower bound only) |
 | 9 | LLM review layer fused 0.7 x shipped + 0.3 x review (461 pairs) | 0.6255 -> 0.5678 | -0.058 (-0.115, +0.035) | REJECT fusion (all of a-d fail); review kept as a separate non-scoring output |
+| 10 | Deterministic skill extraction (temperature 0, seed 0) | cloud 3% identical; local 95% identical but headline 0.686 vs 0.738 | n/a | NOT VIABLE; reverted |
+| 11 | Specificity weight 0.35 / 0.25 instead of 0.5 | per-JD AUC +0.009 / +0.006, headline -0.002 / -0.005 | edit ratio 2.8x / 2.2x (needs 5.7x) | NOT VIABLE (fails the padding guard); weight stays 0.5 |
+| 12 | Copy-guard: ignore bullets that largely copy a JD sentence | headline 0.595 vs 0.738 | rule v2 FAIL | NOT VIABLE; reverted. Gaming hole found and recorded |
 | 6 | Dense = mean of 3 best chunk cosines (RBA_DENSE_POOL=topk) | 0.7183 | -0.004 (-0.010, +0.001) | REJECT; reverted |
 | 7 | Out-of-sample check of the stuffing and validity guards | n/a | n/a | PASS (no change needed) |
 | 8 | Calibration as a band (10th-90th percentile of residuals) | n/a | n/a | REJECT; reverted |
@@ -267,3 +270,68 @@ irrelevant bullet, and a bullet that is a sentence copied verbatim from the JD.
 If either gains more than a genuine relevant bullet under the shipped scorer,
 a guard is tried (ignore bullets that largely copy a JD sentence); VIABLE if it
 brings the copy bullet's gain to <= the genuine bullet's gain and passes (a)-(d).
+
+## Results of trials 10-12 (rules were pre-registered above; none is viable)
+
+### Trial A: deterministic skill extraction -- NOT VIABLE
+Temperature 0 and a fixed seed, every JD extracted twice.
+ - glm-5.3:cloud: 1 of 30 JDs gave identical lists (3%); the cloud model does
+   not honour the seed. Needed >= 95%.
+ - llama3.1 (local): 19 of 20 identical (95%), which meets the reproducibility bar.
+ - But re-extracting the whole evaluation panel with the local model gives
+   headline 0.6855 vs the shipped 0.7379 (-0.052; limit -0.010) and mean per-JD
+   AUC 0.8208 vs 0.8357. Reproducible lists exist, at a cost in accuracy.
+Decision: do not change the extraction model. Reproducibility in practice comes
+from the frozen, committed cache (results/jd_skills_cache.json): one list per
+JD, reused. The request-option change was reverted.
+
+### Trial B: tune the specificity weight and posting count -- NOT VIABLE
+Grid on the separate tuning panel (2,585 pairs, JDs never used for evaluation),
+reference = shipped (weight 0.5, K=3 postings). Headline AUC / mean per-JD AUC:
+  off      0.6665 / 0.7119      weight 0.25, K=3  0.6573 / 0.7131
+  0.10     0.6638 / 0.7086      weight 0.35, K=3  0.6515 / 0.7046
+  0.50 (ref) 0.6407 / 0.6953    weight 0.75, K=3  0.6236 / 0.6806
+  1.00, K=3: 0.6021 / 0.6514    K=5: 0.6575/0.7078 (0.25), 0.6424/0.6830 (0.5),
+                                0.6238/0.6547 (0.75), 0.6009/0.6269 (1.0)
+Confirmed on the evaluation panel against the shipped scorer (headline 0.7379,
+mean per-JD AUC 0.8357): weight 0.35 -> 0.7364 / 0.8450 (rule v2 a-c PASS);
+weight 0.25 -> 0.7328 / 0.8419 (PASS). But the padding guard (d) fails:
+  cnamuangtoun, +5 bullets      relevant  irrelevant  ratio   stuffed
+  weight 0.5 (shipped)            +1.22     +0.19      6.3x    +0.03
+  weight 0.35                     +1.48     +0.52      2.8x    +0.03
+  weight 0.25                     +1.65     +0.74      2.2x    +0.04
+  specificity off                 +2.08     +1.28      1.6x    +0.04
+Reading: a lower weight ranks slightly better within a job (+0.006 to +0.009)
+but gives up most of the padding protection, which is what specificity is for.
+Decision: weight 0.5 stays. Two further observations: (1) on the tuning panel,
+specificity OFF scored higher than the shipped 0.5 (headline 0.6665 vs 0.6407),
+while on the evaluation panel specificity helped (+0.016 vs step 2b), so its
+effect on ranking is not consistent across panels; its justification is the
+padding behaviour, not ranking. (2) K=5 postings never beat K=3.
+`RBA_SPEC_WEIGHT` / `RBA_SPEC_K` env knobs were kept so the grid can be reproduced;
+defaults unchanged.
+
+### Trial C: padding and JD-copy gaming -- hole found, fix NOT VIABLE
+Gain in score points when one bullet is added to a low-tier resume (cnamuangtoun,
+60 targets, shipped scorer):
+  genuine same-job bullet        +0.50
+  sentence copied from the JD    +2.88   <- 5.8x a genuine bullet: a real hole
+  60-word irrelevant bullet      +0.47   (about equal to a genuine bullet)
+  keyword-stuffed bullet         +0.08
+Trigger met (copy > genuine), so a guard was tried: ignore bullets whose
+word-trigrams are >= 60% contained in the JD (>= 8 words).
+ - Copy gain 2.88 -> 0.00; genuine gain unchanged (+0.50); edit guard unchanged
+   (relevant +1.22, ratio 6.3x).
+ - False positives: 0 of 50,305 genuine bullets on 0xnbk + cnamuangtoun. On
+   netsol, 712 of 9,143 long bullets (7.8%, 37 resumes) are flagged, because
+   its "match" resumes were generated from the JD text.
+ - Gate on the evaluation panel: headline 0.7379 -> 0.5950, rule v2 FAIL (netsol
+   within-job AUC collapses). A first false-positive check had covered only
+   0xnbk and cnamuangtoun and missed this.
+ - Evasion: dropping every 4th word of the copied sentence still gains +2.39.
+Decision: reverted. The hole is real and unfixed: verbatim copies are easy to
+catch, light edits are not, and word-overlap detectors are penalised by data
+where honest-looking resumes echo the JD. A semantic test is needed (e.g. does
+the bullet say anything the JD does not), which is not built.
+Code kept: benchmarks/gaming_edits.py, check_determinism.py, gate --panel tune
+and rule v2 (decide_v2).

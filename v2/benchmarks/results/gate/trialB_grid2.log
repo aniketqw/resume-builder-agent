@@ -1,0 +1,111 @@
+Fetching 1031 files:   0%|          | 0/1031 [00:00<?, ?it/s]Fetching 1031 files:  77%|███████▋  | 795/1031 [00:00<00:00, 7943.59it/s]Fetching 1031 files: 100%|██████████| 1031/1031 [00:00<00:00, 8005.97it/s]
+panel: 2585 pairs over 4 datasets
+  254/2585  47.0 pairs/s
+  406/2585  48.6 pairs/s
+  612/2585  47.2 pairs/s
+  831/2585  44.9 pairs/s
+  1000/2585  43.3 pairs/s
+  1243/2585  43.3 pairs/s
+  1431/2585  39.7 pairs/s
+  1617/2585  37.0 pairs/s
+  1823/2585  37.0 pairs/s
+  2005/2585  38.2 pairs/s
+  2265/2585  33.3 pairs/s
+  2401/2585  34.0 pairs/s
+
+tune_off  headline AUC(Good vs No) = 0.6665
+  0xnbk         n= 920 auc=0.650 perJD=0.7106596291433706 spearman=0.169
+  cnamuangtoun  n= 819 auc=0.686 perJD=0.7271317575394682
+  netsol        n= 536 auc=0.842 perJD=0.9831649299457519 spearman=0.394
+  screening     n= 310 auc=0.488 perJD=0.42648208273208277
+
+vs tune_ref: {
+ "ref": "tune_ref",
+ "delta_headline": 0.025800766978314238,
+ "worst_dataset_delta": 0.00035952747817158404,
+ "ci95": [
+  -0.0008024706723152653,
+  0.050665009924502416
+ ],
+ "decision": "ACCEPT"
+}
+rule v2: {
+ "delta_mean_per_jd_auc": 0.01653387498911893,
+ "delta_headline": 0.025800766978314238,
+ "worst_dataset_per_jd_delta": -0.018065460773794118,
+ "rule_v2_a_to_c": "PASS"
+}
+Fetching 1031 files:   0%|          | 0/1031 [00:00<?, ?it/s]Fetching 1031 files:  27%|██▋       | 279/1031 [00:00<00:00, 2782.08it/s]Fetching 1031 files:  61%|██████    | 626/1031 [00:00<00:00, 3166.10it/s]Fetching 1031 files:  96%|█████████▋| 993/1031 [00:00<00:00, 3336.30it/s]Fetching 1031 files: 100%|██████████| 1031/1031 [00:00<00:00, 3317.90it/s]
+panel: 2585 pairs over 4 datasets
+  254/2585  26.6 pairs/s
+  406/2585  35.1 pairs/s
+  612/2585  42.2 pairs/s
+  831/2585  47.0 pairs/s
+  1000/2585  45.3 pairs/s
+  1243/2585  47.4 pairs/s
+  1431/2585  42.9 pairs/s
+  1617/2585  42.4 pairs/s
+  1823/2585  42.9 pairs/s
+  2005/2585  44.0 pairs/s
+  2265/2585  39.1 pairs/s
+  2401/2585  39.5 pairs/s
+
+tune_l0.1_k3  headline AUC(Good vs No) = 0.6638
+  0xnbk         n= 920 auc=0.649 perJD=0.7125185640248335 spearman=0.169
+  cnamuangtoun  n= 819 auc=0.678 perJD=0.7247794382583793
+  netsol        n= 536 auc=0.841 perJD=0.9831649299457519 spearman=0.400
+  screening     n= 310 auc=0.487 perJD=0.4137479033312367
+
+vs tune_ref: {
+ "ref": "tune_ref",
+ "delta_headline": 0.023090204091444355,
+ "worst_dataset_delta": 0.0002568053415511473,
+ "ci95": [
+  0.0010861807120381218,
+  0.04369009902285374
+ ],
+ "decision": "ACCEPT"
+}
+rule v2: {
+ "delta_mean_per_jd_auc": 0.01322698403900091,
+ "delta_headline": 0.023090204091444355,
+ "worst_dataset_per_jd_delta": -0.030799640174640208,
+ "rule_v2_a_to_c": "FAIL"
+}
+Fetching 1031 files:   0%|          | 0/1031 [00:00<?, ?it/s]Fetching 1031 files:  65%|██████▌   | 671/1031 [00:00<00:00, 6698.94it/s]Fetching 1031 files: 100%|██████████| 1031/1031 [00:00<00:00, 6423.64it/s]
+panel: 2585 pairs over 4 datasets
+  254/2585  29.9 pairs/s
+  406/2585  34.0 pairs/s
+  612/2585  36.3 pairs/s
+  831/2585  36.8 pairs/s
+  1000/2585  37.8 pairs/s
+  1243/2585  37.2 pairs/s
+  1431/2585  35.8 pairs/s
+  1617/2585  34.3 pairs/s
+  1823/2585  35.5 pairs/s
+  2005/2585  37.2 pairs/s
+  2265/2585  33.2 pairs/s
+  2401/2585  33.8 pairs/s
+
+tune_l0.35_k3  headline AUC(Good vs No) = 0.6515
+  0xnbk         n= 920 auc=0.639 perJD=0.701833099883691 spearman=0.161
+  cnamuangtoun  n= 819 auc=0.642 perJD=0.6898446644642977
+  netsol        n= 536 auc=0.841 perJD=0.981436128142388 spearman=0.406
+  screening     n= 310 auc=0.484 perJD=0.4451827108077108
+
+vs tune_ref: {
+ "ref": "tune_ref",
+ "delta_headline": 0.010756323921926492,
+ "worst_dataset_delta": 0.0001540832049307106,
+ "ci95": [
+  0.002216438288367268,
+  0.018502019442647035
+ ],
+ "decision": "ACCEPT"
+}
+rule v2: {
+ "delta_mean_per_jd_auc": 0.00924842597347246,
+ "delta_headline": 0.010756323921926492,
+ "worst_dataset_per_jd_delta": 0.0005479452054795164,
+ "rule_v2_a_to_c": "PASS"
+}

@@ -448,6 +448,13 @@ P5 Requirement-by-requirement matching.
   Step 9  LLM review layer fused 0.7/0.3 ................ 0.626 -> 0.568 REJECT
           (review alone 0.538; padding-prone: irrelevant bullets earn ~70% of the
           relevant gain). Kept as a separate, readable, non-scoring output.
+  Step 10 Deterministic extraction (temp 0 + seed) ...... NOT VIABLE (cloud 3%
+          identical; local 95% identical but headline 0.738 -> 0.686)
+  Step 11 Specificity weight 0.35 / 0.25 ................. NOT VIABLE (ranks +0.009
+          within a job but bullet ratio 6.3x -> 2.8x / 2.2x; needs 5.7x)
+  Step 12 JD-copy guard .................................. NOT VIABLE (copy bullet
+          +2.88 points found; guard fixes it but flags 7.8% of netsol bullets,
+          headline 0.738 -> 0.595, and a lightly edited copy still gains +2.39)
   Net: steps 1, 2b and 5 changed the shipped behaviour (all behind
   RBA_SCORER=improved, default off). Most ideas that looked reasonable did
   not survive measurement, which is the point of the loop.

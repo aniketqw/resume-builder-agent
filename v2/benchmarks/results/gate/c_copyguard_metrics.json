@@ -1,0 +1,45 @@
+{
+ "name": "c_copyguard",
+ "scorer": "improved",
+ "metrics": {
+  "0xnbk": {
+   "n": 465,
+   "auc_good_vs_no": 0.8423937245230022,
+   "spearman": 0.4267272552355885,
+   "per_jd_auc": 0.8428204982152352
+  },
+  "cnamuangtoun": {
+   "n": 483,
+   "auc_good_vs_no": 0.8108181571079098,
+   "per_jd_auc": 0.9163424096032792
+  },
+  "netsol": {
+   "n": 339,
+   "auc_good_vs_no": 0.28251162790697676,
+   "spearman": 0.48154383304131865,
+   "per_jd_auc": 0.29013822434875064
+  },
+  "screening": {
+   "n": 270,
+   "auc_good_vs_no": 0.44424620874219445,
+   "per_jd_auc": 0.5923333333333334
+  },
+  "headline": 0.5949924295700209
+ },
+ "vs": {
+  "ref": "s5p",
+  "delta_headline": -0.14286516140074257,
+  "worst_dataset_delta": -0.5716279069767443,
+  "ci95": [
+   -0.17918903460277885,
+   0.0
+  ],
+  "decision": "REJECT"
+ },
+ "vs_v2": {
+  "delta_mean_per_jd_auc": -0.17527246145667202,
+  "delta_headline": -0.14286516140074257,
+  "worst_dataset_per_jd_delta": -0.7010898458266881,
+  "rule_v2_a_to_c": "FAIL"
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "name": "a2",
+ "scorer": "improved",
+ "metrics": {
+  "0xnbk": {
+   "n": 465,
+   "auc_good_vs_no": 0.8035145411571267,
+   "spearman": 0.38415903538847873,
+   "per_jd_auc": 0.8408445898295522
+  },
+  "cnamuangtoun": {
+   "n": 483,
+   "auc_good_vs_no": 0.6831566548881036,
+   "per_jd_auc": 0.8790795786913799
+  },
+  "netsol": {
+   "n": 339,
+   "auc_good_vs_no": 0.8653953488372094,
+   "spearman": 0.515798968269079,
+   "per_jd_auc": 0.9899654439128124
+  },
+  "screening": {
+   "n": 270,
+   "auc_good_vs_no": 0.3899420160570919,
+   "per_jd_auc": 0.5733333333333333
+  },
+  "headline": 0.6855021402348829
+ },
+ "vs": {
+  "ref": "s5p",
+  "delta_headline": -0.05235545073588055,
+  "worst_dataset_delta": -0.1276615022198062,
+  "ci95": [
+   -0.09471573807756278,
+   -0.005906779492490704
+  ],
+  "decision": "REJECT"
+ },
+ "vs_v2": {
+  "delta_mean_per_jd_auc": -0.014875341390052171,
+  "delta_headline": -0.05235545073588055,
+  "worst_dataset_per_jd_delta": -0.0372628309118993,
+  "rule_v2_a_to_c": "FAIL"
+ }
+}

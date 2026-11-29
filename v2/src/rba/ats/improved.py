@@ -483,6 +483,13 @@ SPEC_WEIGHT = 0.5
 _inner = threading.local()
 
 
+def spec_params() -> tuple[int, float]:
+    """(K unrelated postings, weight); RBA_SPEC_K / RBA_SPEC_WEIGHT override the
+    defaults. Kept for reproducing the Trial B grid; defaults are unchanged."""
+    return (int(os.environ.get("RBA_SPEC_K", SPEC_K)),
+            float(os.environ.get("RBA_SPEC_WEIGHT", SPEC_WEIGHT)))
+
+
 def specificity_enabled() -> bool:
     """On with RBA_SCORER=improved unless RBA_SPECIFICITY=off."""
     return improved_enabled() and os.environ.get("RBA_SPECIFICITY", "on").strip().lower() != "off"
@@ -500,9 +507,10 @@ def _pool() -> tuple[str, ...]:
     return tuple(role_to_target(r, k).jd_text for k, r in sorted(load_roles().items()))
 
 
-def distractor_jds(jd_text: str, k: int = SPEC_K) -> list[str]:
+def distractor_jds(jd_text: str, k: int | None = None) -> list[str]:
     """k pool postings that do not look like `jd_text`, chosen deterministically
     from its hash so a score never changes between runs."""
+    k = k or spec_params()[0]
     pool = _pool()
     mine = set(tokenize(jd_text))
     start = int(hashlib.sha256(jd_text.encode()).hexdigest(), 16) % max(len(pool), 1)
@@ -527,6 +535,7 @@ def apply_specificity(results, candidates, jd_text, required, preferred, use_den
     others = distractor_jds(jd_text)
     if not others:
         return results
+    weight = spec_params()[1]
     _inner.active = True
     try:
         generic = [0.0] * len(results)
@@ -534,7 +543,7 @@ def apply_specificity(results, candidates, jd_text, required, preferred, use_den
             for i, s in enumerate(score_many(candidates, other, required_skills=[],
                                              preferred_skills=[], use_dense=use_dense,
                                              cache=cache)):
-                generic[i] += SPEC_WEIGHT * s.raw / len(others)
+                generic[i] += weight * s.raw / len(others)
     finally:
         _inner.active = False
     return [r if not r.channels else replace(r, raw=max(0.0, min(1.0, r.raw - g)))

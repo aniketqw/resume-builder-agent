@@ -1,0 +1,29 @@
+{
+ "name": "tune_ref",
+ "scorer": "improved",
+ "metrics": {
+  "0xnbk": {
+   "n": 920,
+   "auc_good_vs_no": 0.6317806437015668,
+   "spearman": 0.15476417778815027,
+   "per_jd_auc": 0.6699007178794414
+  },
+  "cnamuangtoun": {
+   "n": 819,
+   "auc_good_vs_no": 0.6118836479072495,
+   "per_jd_auc": 0.685966455081971
+  },
+  "netsol": {
+   "n": 536,
+   "auc_good_vs_no": 0.8411915767847971,
+   "spearman": 0.4051557588313348,
+   "per_jd_auc": 0.9808881829369085
+  },
+  "screening": {
+   "n": 310,
+   "auc_good_vs_no": 0.47799373040752346,
+   "per_jd_auc": 0.4445475435058769
+  },
+  "headline": 0.6407123997002842
+ }
+}

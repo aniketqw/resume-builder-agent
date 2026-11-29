@@ -1,0 +1,24 @@
+Fetching 1031 files:   0%|          | 0/1031 [00:00<?, ?it/s]Fetching 1031 files:  49%|████▉     | 504/1031 [00:00<00:00, 5034.57it/s]Fetching 1031 files:  98%|█████████▊| 1008/1031 [00:00<00:00, 4136.84it/s]Fetching 1031 files: 100%|██████████| 1031/1031 [00:00<00:00, 4197.61it/s]
+80 unique JDs to extract; cache /Users/aniketsaxena/Documents/p/from_aug_1/p2/resume-builder-agent/.claude/worktrees/ats-resume-job-benchmarks-ea8d96/v2/benchmarks/results/jd_skills_cache_det.json
+  10/80 failed=0 182s
+  20/80 failed=0 331s
+  30/80 failed=0 523s
+  40/80 failed=0 665s
+  50/80 failed=0 837s
+  60/80 failed=0 972s
+  70/80 failed=0 1191s
+  80/80 failed=0 1427s
+done: 80 JDs, 0 failed, 1427s
+Fetching 1031 files:   0%|          | 0/1031 [00:00<?, ?it/s]Fetching 1031 files:  28%|██▊       | 288/1031 [00:00<00:00, 2872.50it/s]Fetching 1031 files:  61%|██████    | 628/1031 [00:00<00:00, 3181.79it/s]Fetching 1031 files:  92%|█████████▏| 947/1031 [00:00<00:00, 3164.84it/s]Fetching 1031 files: 100%|██████████| 1031/1031 [00:00<00:00, 3173.34it/s]
+100 unique JDs to extract; cache /Users/aniketsaxena/Documents/p/from_aug_1/p2/resume-builder-agent/.claude/worktrees/ats-resume-job-benchmarks-ea8d96/v2/benchmarks/results/jd_skills_cache_det.json
+  10/100 failed=0 138s
+  20/100 failed=0 225s
+  30/100 failed=0 267s
+  40/100 failed=0 402s
+  50/100 failed=0 501s
+  60/100 failed=0 567s
+  70/100 failed=0 601s
+  80/100 failed=0 638s
+  90/100 failed=0 720s
+  100/100 failed=0 960s
+done: 100 JDs, 0 failed, 960s

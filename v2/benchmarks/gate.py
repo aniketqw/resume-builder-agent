@@ -49,10 +49,27 @@ SCORERS = {
 }
 
 
-def load_panel(names) -> list[data.Pair]:
+# Tuning panel: JDs ranked after the evaluation panel's, so tuned settings are
+# confirmed on JDs they were never fitted to.
+TUNE = {"0xnbk": (60, 30), "cnamuangtoun": (60, 30), "netsol": (60, 30), "screening": (200, 100)}
+
+
+def load_panel(names, panel: str = "eval") -> list[data.Pair]:
     pairs: list[data.Pair] = []
     base = data.load_0xnbk()
     for ds in names:
+        if panel == "tune":
+            allp = {"0xnbk": base, "cnamuangtoun": None, "netsol": None, "screening": None}[ds]
+            if ds == "cnamuangtoun":
+                allp = data.load_cnamuangtoun(base)
+            elif ds == "netsol":
+                allp = data.load_netsol()
+            elif ds == "screening":
+                allp = data.load_screening()
+            big, small = TUNE[ds]
+            skip = {p.group for p in data.jd_subset(allp, small)}
+            pairs += [p for p in data.jd_subset(allp, big) if p.group not in skip]
+            continue
         if ds == "0xnbk":
             allp = base
         elif ds == "cnamuangtoun":
@@ -167,15 +184,32 @@ def decide(new_m: dict, ref_m: dict, ci: list[float]) -> dict:
             "decision": "ACCEPT" if ok else "REJECT"}
 
 
+def decide_v2(new_m: dict, ref_m: dict) -> dict:
+    """Accept rule v2 (ITERATIONS.md trials 10-12): ranking within a job first."""
+    ds = [d for d in new_m if d != "headline" and d in ref_m]
+    pj = lambda m, d: m[d]["per_jd_auc"] if m[d]["per_jd_auc"] is not None else 0.0
+    d_pj = float(np.mean([pj(new_m, d) - pj(ref_m, d) for d in ds]))
+    worst_pj = min(pj(new_m, d) - pj(ref_m, d) for d in ds)
+    d_head = new_m["headline"] - ref_m["headline"]
+    ok = d_pj >= 0.005 and d_head >= -0.01 and worst_pj >= -0.02
+    return {"delta_mean_per_jd_auc": d_pj, "delta_headline": d_head,
+            "worst_dataset_per_jd_delta": worst_pj,
+            "rule_v2_a_to_c": "PASS" if ok else "FAIL"}
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True)
     ap.add_argument("--scorer", required=True, choices=list(SCORERS))
     ap.add_argument("--ref", default=None, help="name of an earlier gate run to compare to")
     ap.add_argument("--datasets", default=",".join(PANEL))
+    ap.add_argument("--panel", default="eval", choices=["eval", "tune"])
+    ap.add_argument("--env", action="append", default=[], help="KEY=VAL set before scoring")
     args = ap.parse_args(argv)
+    for kv in args.env:
+        k, v = kv.split("=", 1); SCORERS[args.scorer]["env"][k] = v
     names = [d for d in args.datasets.split(",") if d]
-    pairs = load_panel(names)
+    pairs = load_panel(names, args.panel)
     print(f"panel: {len(pairs)} pairs over {len(names)} datasets", flush=True)
     rows = run(args.scorer, pairs)
     OUT.mkdir(parents=True, exist_ok=True)
@@ -195,7 +229,9 @@ def main(argv=None) -> None:
                 "label": None if r["label"] in ("", "None") else float(r["label"])} for r in ref]
         ref_m = per_dataset(ref)
         result["vs"] = {"ref": args.ref, **decide(m, ref_m, compare(rows, ref)["ci"])}
+        result["vs_v2"] = decide_v2(m, ref_m)
         print(f"\nvs {args.ref}: {json.dumps(result['vs'], indent=1)}")
+        print(f"rule v2: {json.dumps(result['vs_v2'], indent=1)}")
     (OUT / f"{args.name}_metrics.json").write_text(json.dumps(result, indent=1, default=float))
 
 

@@ -1,0 +1,20 @@
+Fetching 1031 files:   0%|          | 0/1031 [00:00<?, ?it/s]Fetching 1031 files:  75%|███████▌  | 776/1031 [00:00<00:00, 7759.99it/s]Fetching 1031 files: 100%|██████████| 1031/1031 [00:00<00:00, 7903.17it/s]
+panel: 2585 pairs over 4 datasets
+  254/2585  11.2 pairs/s
+  406/2585  10.6 pairs/s
+  612/2585  12.1 pairs/s
+  831/2585  9.6 pairs/s
+  1000/2585  8.7 pairs/s
+  1243/2585  9.9 pairs/s
+  1431/2585  10.4 pairs/s
+  1617/2585  10.6 pairs/s
+  1823/2585  10.7 pairs/s
+  2005/2585  11.3 pairs/s
+  2265/2585  11.5 pairs/s
+  2401/2585  8.7 pairs/s
+
+tune_ref  headline AUC(Good vs No) = 0.6407
+  0xnbk         n= 920 auc=0.632 perJD=0.6699007178794414 spearman=0.155
+  cnamuangtoun  n= 819 auc=0.612 perJD=0.685966455081971
+  netsol        n= 536 auc=0.841 perJD=0.9808881829369085 spearman=0.405
+  screening     n= 310 auc=0.478 perJD=0.4445475435058769

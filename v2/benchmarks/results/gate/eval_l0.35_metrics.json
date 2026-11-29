@@ -1,0 +1,45 @@
+{
+ "name": "eval_l0.35",
+ "scorer": "improved",
+ "metrics": {
+  "0xnbk": {
+   "n": 465,
+   "auc_good_vs_no": 0.8392080293220977,
+   "spearman": 0.4232496605637108,
+   "per_jd_auc": 0.8428904919224468
+  },
+  "cnamuangtoun": {
+   "n": 483,
+   "auc_good_vs_no": 0.8100027181299266,
+   "per_jd_auc": 0.9279695505782464
+  },
+  "netsol": {
+   "n": 339,
+   "auc_good_vs_no": 0.8551627906976744,
+   "spearman": 0.4807720152110814,
+   "per_jd_auc": 0.9912280701754387
+  },
+  "screening": {
+   "n": 270,
+   "auc_good_vs_no": 0.44117975022301514,
+   "per_jd_auc": 0.6178888888888888
+  },
+  "headline": 0.7363883220931785
+ },
+ "vs": {
+  "ref": "s5p",
+  "delta_headline": -0.0014692688775849172,
+  "worst_dataset_delta": -0.0031856952009045036,
+  "ci95": [
+   -0.01229662565054017,
+   0.008961427275376395
+  ],
+  "decision": "REJECT"
+ },
+ "vs_v2": {
+  "delta_mean_per_jd_auc": 0.009313172559433563,
+  "delta_headline": -0.0014692688775849172,
+  "worst_dataset_per_jd_delta": 0.0,
+  "rule_v2_a_to_c": "PASS"
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "targets": 60,
+ "genuine": 0.49777893986154914,
+ "jdcopy": 0.0,
+ "longirr": 0.471466563700581,
+ "stuffed": 0.08183276991449416
+}
+[     5s] cnamuangtoun: 8000 pairs; eligible No-Fit 60, Potential 21
+[    41s]   E1 20/60 (eligible 20)
+[    77s]   E1 40/60 (eligible 40)
+[   110s]   E1 60/60 (eligible 60)
+[   147s]   E1 20/21 (eligible 20)
+[   162s]   E2 eligible 21, gap>1pt 7
+[   162s] done
+Fetching 1031 files:   0%|          | 0/1031 [00:00<?, ?it/s]Fetching 1031 files:  72%|███████▏  | 745/1031 [00:00<00:00, 7426.32it/s]Fetching 1031 files: 100%|██████████| 1031/1031 [00:00<00:00, 7867.84it/s]
+panel: 1557 pairs over 4 datasets
+  212/1557  86.7 pairs/s
+  400/1557  99.4 pairs/s
+  604/1557  89.5 pairs/s
+  828/1557  74.8 pairs/s
+  1026/1557  74.1 pairs/s
+  1279/1557  62.4 pairs/s
+  1401/1557  64.7 pairs/s
+
+c_copyguard  headline AUC(Good vs No) = 0.5950
+  0xnbk         n= 465 auc=0.842 perJD=0.8428204982152352 spearman=0.427
+  cnamuangtoun  n= 483 auc=0.811 perJD=0.9163424096032792
+  netsol        n= 339 auc=0.283 perJD=0.29013822434875064 spearman=0.482
+  screening     n= 270 auc=0.444 perJD=0.5923333333333334
+
+vs s5p: {
+ "ref": "s5p",
+ "delta_headline": -0.14286516140074257,
+ "worst_dataset_delta": -0.5716279069767443,
+ "ci95": [
+  -0.17918903460277885,
+  0.0
+ ],
+ "decision": "REJECT"
+}
+rule v2: {
+ "delta_mean_per_jd_auc": -0.17527246145667202,
+ "delta_headline": -0.14286516140074257,
+ "worst_dataset_per_jd_delta": -0.7010898458266881,
+ "rule_v2_a_to_c": "FAIL"
+}
