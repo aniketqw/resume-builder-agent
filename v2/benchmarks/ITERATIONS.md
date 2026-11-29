@@ -202,7 +202,7 @@ verifier. Compared with the SHIPPED scorer on the same pairs (AUC Good vs No):
   shipped scorer       0.626    0.664     0.696      0.851     0.291
   review alone         0.538    0.594     0.504      0.522     0.533
   fused 0.7 / 0.3      0.568    0.641     0.574      0.748     0.309
-Per-JD AUC (mean over datasets): shipped 0.871, review 0.760, fused 0.844.
+Per-JD AUC (mean over datasets): shipped 0.871, review 0.759, fused 0.842.
 Spearman(review, shipped) = 0.62. Criteria: (a) headline +0.02: no (-0.058);
 (b) CI lower bound > 0: no (-0.115); (c) no dataset down > 0.02: no (netsol
 -0.103, cnamuangtoun -0.122); (d) per-JD AUC not down: no. => do not fuse.

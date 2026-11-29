@@ -412,7 +412,7 @@ models only unless the data is declared public (benchmark) or `RBA_REVIEW_ALLOW_
 Rule fixed in advance and committed before any result: fuse (0.7 shipped + 0.3 review) only if the
 headline AUC rises >= +0.02 with CI lower bound > 0, no dataset drops > 0.02, per-JD AUC does not
 drop, and the relevant/irrelevant bullet gain ratio stays >= 5.7. Measured on 461 public pairs:
-shipped scorer 0.626, review alone 0.538, fused 0.568; per-JD AUC 0.871 / 0.760 / 0.844. The edit
+shipped scorer 0.626, review alone 0.538, fused 0.568; per-JD AUC 0.871 / 0.759 / 0.842. The edit
 test showed the review is padding-prone (irrelevant +5.6 vs relevant +8.1 points; fused ratio 2.37).
 Decision: REJECT fusion (all four ranking criteria and the edit guard fail); keep the review as a
 non-scoring explanation output. Two problems found while building it: glm-5.3:cloud ignores
