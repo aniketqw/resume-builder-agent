@@ -352,3 +352,53 @@ regressions). `ruff check src tests`: all checks passed.
 <!-- Further iterations appended below as steps land. Keep entries short: file, why,
      what it improves. Do not restate the whole plan here — link back to
      /Users/aniketsaxena/.claude/plans/resume-builder-v2-staged-otter.md for the full design. -->
+
+## Iteration 17 — ATS benchmarks on public datasets, then a measured improvement loop
+
+Branch `ats-benchmarks` only; `main` untouched. Full numbers: `benchmarks/ITERATIONS.md`,
+`benchmarks/LITERATURE_SURVEY.txt` (+ PDF). Everything new is opt-in behind
+`RBA_SCORER=improved` (default off), so default behaviour and every existing test are unchanged.
+
+**Part A, scoring vs labels** (0xnbk, cnamuangtoun, netsol, later a screening dataset). The
+default scorer agreed weakly with the labels; the "every JD skill is required" shortcut in the
+skills channel lowered agreement (0xnbk Spearman 0.14 full vs 0.29 for dense+lexical alone), and
+netsol's invalid inputs (resume pasted as JD, gibberish) scored higher than valid ones.
+**Part B, edits**: irrelevant bullets raised the score about as much as relevant ones
+(+3.5 vs +4.3 points for five bullets), and a keyword-stuffed fake bullet beat a genuine one.
+
+**Improvement loop.** Each change was measured on a fixed 1,557-pair panel through the product
+path (`python -m benchmarks.gate`). Rule fixed before running: the headline (mean Good-vs-No-Fit
+AUC over four datasets) must improve, no dataset may drop more than 0.02, and the lower end of
+the 95% JD-cluster bootstrap interval of the change must exceed -0.01. Reference 0.514.
+
+| Step | Change | Measured | Decision and why |
+|---|---|---|---|
+| 1 | `RBA_SCORER=improved`: validity guard, capped BM25, LLM-extracted JD skills matched against resume text, stuffing guard, wired into `_score_from_parts`/`rescore`/`attribute`/API `_resolve` | 0.514 -> 0.711 (CI +0.056..+0.287) | ACCEPT. Most of the gain is netsol, where the validity guard was tuned, so that part is not independent evidence |
+| 2a | JD-skill extraction through `OllamaClient`/`GroqClient` | 0.666 (llama3.1 only), 0.714 (glm-first chain) | REJECT, reverted. Re-extracting with the same model moved one dataset's AUC by ~0.06: extraction randomness is a bigger effect than the change |
+| 2b | Alias-table skills when the LLM returned none | 0.722 | ACCEPT (cnamuangtoun 0.744 -> 0.791); default on, `RBA_SKILLS_FALLBACK=off` disables |
+| 3 | Alias-aware matching of LLM skills in the resume | 0.711, CI below zero | REJECT, reverted: more matches lifted weaker resumes too |
+| 4 | Weights 0.7/0.2/0.1 | 0.706 | REJECT, reverted |
+| 5 | Specificity: score minus 0.5 x mean score against 3 unrelated JDs | see below | SHIPPED by the project owner's decision |
+| 6 | Top-k dense pooling option | 0.718 | REJECT, reverted (touched `batch.py`/`attribution.py`; not worth it) |
+| 7 | Guards checked on data not used to tune them | 7 of 50,305 genuine bullets flagged; 0 of 2,687 valid pairs refused; 93.6% of stuffed bullets caught | PASS, no change |
+| 8 | Calibration as an 80% band | covers 66%, 54 label points wide | REJECT, reverted |
+
+**Step 5 decision, recorded.** The original experiment (unrelated JDs taken from other datasets)
+failed the fixed rule on its last criterion: headline +0.001, CI lower bound -0.014 < -0.01.
+But the rule scores global ranking, and step 5 targets two other things: ranking within a job
+(improved on all four datasets: e.g. 0xnbk per-JD AUC 0.846 -> 0.863) and padding with
+irrelevant bullets (relevant/irrelevant gain ratio 1.63x -> 2.56x). The project owner decided to
+keep it, so it ships. The rule was not changed after the fact. The product has no dataset JDs, so
+it was re-implemented (`improved.apply_specificity`, hooked into `score_many`; `rescore` delegates
+to it; pool = the 22 built-in role profiles, 3 chosen deterministically per JD, skipping lookalikes;
+`RBA_SPECIFICITY=off` disables) and re-measured: headline 0.7221 -> 0.7379 (CI -0.015..+0.048);
+five irrelevant bullets now add +0.19 points (baseline +3.54, step 2b +1.28), relevant +1.22
+(2b +2.08), ratio 6.3x; stuffed fake bullet +0.03. Caveats: the pool is keyword-list texts, not
+real postings, and was not tuned; the interval still dips just below the original -0.01 bound.
+
+**Other findings.** A fourth dataset (resume screening, noise-like labels) is at chance for every
+method including TF-IDF; it can only show the scorer does not invent signal. It exposed one
+real bug: the validity guard refused every JD under 15 words (14% of pairs); minimum lowered
+to 8 words (`improved.MIN_WORDS`), though that threshold was set after seeing that data.
+Open: make skill extraction deterministic (temperature 0) before judging extraction changes;
+hand-label 50-100 real resumes, the only check that a higher score means a better candidate.
