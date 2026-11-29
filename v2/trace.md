@@ -437,3 +437,6 @@ nothing was added.**
 - Not tried: the hand-labelled real-resume check (needs the owner's resumes) and product items
   (review API route, CI smoke test, README switches).
 
+
+### Trial D (JD-copy detector) -- rejected
+Order-agnostic containment detector (>=80% of a bullet's content words inside one JD sentence). Kills pasted and lightly edited copies (+2.88/+2.39 -> 0.00) but netsol AUC falls 0.854 -> 0.279 because its Good resumes echo the JD; gate headline 0.7379 -> 0.5942, rule v2 FAIL. Cap variant does nothing. Reverted; benchmarks/check_copy.py kept. Full detail in benchmarks/ITERATIONS.md.

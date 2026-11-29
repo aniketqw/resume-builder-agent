@@ -335,3 +335,33 @@ where honest-looking resumes echo the JD. A semantic test is needed (e.g. does
 the bullet say anything the JD does not), which is not built.
 Code kept: benchmarks/gaming_edits.py, check_determinism.py, gate --panel tune
 and rule v2 (decide_v2).
+
+### Trial D (pre-registered): semantic JD-copy detector
+Target: the Trial C hole (a JD sentence pasted into a resume gains +2.88, a
+lightly edited copy +2.39). Trial C's trigram test failed on netsol, whose
+"match" resumes echo the JD, and on word-dropping edits.
+Detector (order-agnostic): a bullet of >= 8 words is "copied" when at least T
+of its content tokens (function words removed) occur in ONE JD sentence.
+Variants fixed now: T in {0.8, 0.7}; action in {drop all copied bullets,
+keep at most 2 copied bullets per resume (cap)}. No other tuning.
+Accept ONLY if all hold (any T/action pair):
+  (a) copy gain <= +1.0 and light-edit gain <= +1.0 points (gaming_edits, 60 targets);
+  (b) genuine gain >= +0.40 and edit guard intact (relevant >= +0.61, ratio >= 5.7x);
+  (c) rule v2 a-c on the evaluation panel, and no dataset (netsol included)
+      loses > 0.02 within-job AUC;
+  (d) flags < 1% of bullets on 0xnbk + cnamuangtoun.
+If none passes: reverted, logged, hole stays documented.
+
+Trial D results (containment detector, T=0.8; T=0.7 flags the same bullets):
+  flag rate on bullets >= 8 words: 0xnbk 0.00%, cnamuangtoun 0.01%, netsol 7.77%
+  cap (keep 2 per resume): copy gain +2.88, light edit +2.39  -> fails (a) by construction
+  drop: copy +0.00, light edit +0.00, genuine +0.50, long irrelevant +0.47 -> (a), (b) pass
+        gate: headline 0.7379 -> 0.5942; netsol AUC 0.854 -> 0.279 (inverted);
+        rule v2 FAIL (worst dataset within-job drop -0.71), -> (c) fails
+Decision: REJECTED, code reverted. Reason: it is not a detector problem. netsol's
+"Good" resumes are built from sentences of the JD itself, so any rule that treats
+JD-copied text as worthless ranks them lowest. The detector works (kills both the
+exact and the lightly edited copy), but the data cannot tell a pasted sentence from
+a genuine match; separating them needs resume history (what the candidate added
+since the last version) or real-resume labels, not a better text test.
+Kept: benchmarks/check_copy.py (flag-rate measurement). Hole remains documented.
