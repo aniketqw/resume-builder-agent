@@ -1,0 +1,39 @@
+{
+ "name": "s3",
+ "scorer": "improved_alias",
+ "metrics": {
+  "0xnbk": {
+   "n": 465,
+   "auc_good_vs_no": 0.7915938752440653,
+   "spearman": 0.3668205936139762,
+   "per_jd_auc": 0.8381959633933318
+  },
+  "cnamuangtoun": {
+   "n": 483,
+   "auc_good_vs_no": 0.7690042584035517,
+   "per_jd_auc": 0.9260393793002487
+  },
+  "netsol": {
+   "n": 339,
+   "auc_good_vs_no": 0.856279069767442,
+   "spearman": 0.4904625063451035,
+   "per_jd_auc": 0.9912280701754387
+  },
+  "screening": {
+   "n": 270,
+   "auc_good_vs_no": 0.4263492417484389,
+   "per_jd_auc": 0.5325555555555556
+  },
+  "headline": 0.7108066112908744
+ },
+ "vs": {
+  "ref": "s2b",
+  "delta_headline": -0.011287072221774719,
+  "worst_dataset_delta": -0.024012605761655204,
+  "ci95": [
+   -0.018767301992726002,
+   -0.0027595682134156814
+  ],
+  "decision": "REJECT"
+ }
+}

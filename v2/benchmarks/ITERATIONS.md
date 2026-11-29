@@ -15,6 +15,7 @@ Rejected steps are reverted and still recorded here.
 | 2a | Skill extraction via project LLM clients, local llama3.1 only | 0.6657 | -0.045 (-0.093, +0.008) | REJECT (confounded: model changed) |
 | 2a' | Same, original glm-first model chain (vs 2b) | 0.7144 | -0.008 (-0.050, +0.020) | REJECT (cnamuangtoun -0.058); reverted |
 | 2b | Alias-table fallback when a JD has no LLM skills | 0.7221 | +0.012 (-0.005, +0.033) | ACCEPT |
+| 3 | Alias-aware matching of LLM skills in the resume | 0.7108 | -0.011 (-0.019, -0.003) | REJECT; reverted |
 
 ## Step 1: wire the fixes into the product scorer
 `RBA_SCORER=improved` (default off) makes `_score_from_parts` use the
@@ -51,3 +52,12 @@ already moves a dataset's AUC by ~0.06, i.e. extraction randomness is a
 larger effect than the client change. Action item (not done): make
 extraction deterministic (temperature 0) before judging further
 extraction changes.
+
+## Step 3: alias-aware matching of LLM skills against the resume
+A JD skill counted as present if its canonical alias-table name was found in
+the resume ("JS" for JavaScript, "Postgres" for PostgreSQL), in addition to
+the literal phrase match. Panel result vs step 2b: headline 0.7221 ->
+0.7108, 0xnbk 0.816 -> 0.792, cnamuangtoun 0.791 -> 0.769; the whole 95%
+interval is below zero. Reverted. Reading: the extra matches lift skills
+scores on resumes that do not fit as well as on ones that do, so recall went
+up and separation went down. A literal match is the stricter evidence.
