@@ -44,7 +44,7 @@ from .batch import DenseCache
 from .corpus import background_corpus
 from .dense import tokenizer
 from .lexical import tokenize
-from .skills import weighted_jaccard
+from .skills import has_skills, weighted_jaccard
 
 log = logging.getLogger(__name__)
 
@@ -425,3 +425,38 @@ def fit_isotonic(scores, targets) -> dict:
 def calibrate(raw: float, table: dict) -> float:
     """Map a raw fused score through a `fit_isotonic` table (clamped at the ends)."""
     return float(np.interp(raw, table["x"], table["y"]))
+
+
+# --------------------------------------------------------------------------
+# product switch: RBA_SCORER=improved routes the live scoring path here
+# --------------------------------------------------------------------------
+
+def improved_enabled() -> bool:
+    """Off unless RBA_SCORER=improved, so default behaviour is unchanged."""
+    return os.environ.get("RBA_SCORER", "default").strip().lower() == "improved"
+
+
+def _extract_fn():
+    # RBA_SKILLS_MODE=cache never calls a model (benchmarks, offline tests).
+    return cached_jd_skills if os.environ.get("RBA_SKILLS_MODE") == "cache" else llm_jd_skills
+
+
+def prepare_doc(doc: ResumeDoc, jd_text: str) -> ResumeDoc:
+    """The stuffing guard for the live path: a copy with stuffed lines off."""
+    return drop_stuffed(doc, jd_text)[0] if improved_enabled() else doc
+
+
+def score_parts(dense, text: str, jd_text: str, resume_skills, required, preferred):
+    """The improved replacement for `attribution._score_from_parts`'s body.
+
+    Validity guard -> 0; capped BM25; LLM-extracted JD skills matched against
+    the resume text, falling back to the caller's own required/preferred
+    skills (e.g. a role profile) when the model gave nothing."""
+    ok, _why = check_valid(text, jd_text)
+    if not ok:
+        return 0.0, {}
+    skills = skills_from_llm(text, jd_text, extract=_extract_fn())
+    if skills is None and has_skills(required, preferred):
+        skills = weighted_jaccard(resume_skills, required=required,
+                                  preferred=preferred).score
+    return fuse({"dense": dense, "lexical": bm25_capped(text, jd_text), "skills": skills})

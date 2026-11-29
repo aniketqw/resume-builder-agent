@@ -128,6 +128,9 @@ def _jd_array(jd_text: str) -> np.ndarray | None:
 def _score_from_parts(dense: float | None, text: str, jd_text: str,
                       skills: list[str], required: list[str],
                       preferred: list[str], corpus: list[str]) -> tuple[float, dict]:
+    from ..ats import improved          # opt-in: only active when RBA_SCORER=improved
+    if improved.improved_enabled():
+        return improved.score_parts(dense, text, jd_text, skills, required, preferred)
     lexical = bm25_similarity(text, jd_text, corpus=[*corpus, jd_text, text])
     skills_score = None
     if has_skills(required, preferred):
@@ -164,6 +167,8 @@ def rescore(doc: ResumeDoc, jd_text: str, *, required_skills: list[str] | None =
     `ats.batch._dense_values` embeds the first chunked candidate in its own
     dedicated call for exactly this reason; see its comment there.
     """
+    from ..ats import improved
+    doc = improved.prepare_doc(doc, jd_text)
     text = doc.as_text()
     corpus = list(background_corpus())
     dense = None
@@ -200,9 +205,11 @@ def attribute(doc: ResumeDoc, jd_text: str, *,
     # the call from 5.07s into 0.34s, with every number bit-identical. The
     # batch module imports `_score_from_parts` from here, so there is still
     # exactly one fusion code path.
+    from ..ats import improved
     from ..ats.batch import Candidate, score_many
     from .chunking import document_chunks
 
+    doc = improved.prepare_doc(doc, jd_text)
     enabled = doc.enabled()
     required = required_skills or []
     preferred = preferred_skills or []

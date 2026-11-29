@@ -20,11 +20,42 @@ def test_defaults_are_off():
     assert all([r.validity_guard, r.capped_lexical, r.stuffing_guard, r.llm_skills])
 
 
-def test_existing_modules_do_not_import_improved():
+def test_default_modules_do_not_import_improved_at_module_level():
     import importlib
-    for name in ("rba.ats.batch", "rba.ats.fusion", "rba.ats.score", "rba.resume.attribution"):
+    for name in ("rba.ats.batch", "rba.ats.fusion", "rba.ats.score"):
         src = open(importlib.import_module(name).__file__).read()
         assert "improved" not in src, f"{name} must not depend on the opt-in module"
+
+
+def test_default_scoring_unchanged_and_switch_routes_to_improved(monkeypatch):
+    from rba.resume.attribution import _score_from_parts
+    args = (None, "sales manager retail operations customer service regions team " * 3,
+            JD, ["python"], ["python"], [], list(background_corpus())[:50])
+    monkeypatch.delenv("RBA_SCORER", raising=False)
+    base = _score_from_parts(*args)
+    assert not improved.improved_enabled()
+    monkeypatch.setenv("RBA_SCORER", "improved")
+    monkeypatch.setenv("RBA_SKILLS_MODE", "cache")
+    assert improved.improved_enabled()
+    monkeypatch.setattr(improved, "score_parts", lambda *a: (-1.0, {}))
+    assert _score_from_parts(*args) == (-1.0, {})        # routed to the improved path
+    monkeypatch.undo()
+    monkeypatch.setenv("RBA_SCORER", "improved")
+    monkeypatch.setenv("RBA_SKILLS_MODE", "cache")
+    short = _score_from_parts(None, "too short", JD, [], [], [], [])
+    assert short == (0.0, {})                            # validity guard
+    monkeypatch.delenv("RBA_SCORER")
+    assert _score_from_parts(*args) == base              # switch is reversible
+
+
+def test_prepare_doc_only_active_when_enabled(monkeypatch):
+    doc = _doc("Built data pipelines in Python and deployed them on AWS for the team",
+               "python engineer aws docker pipelines data design maintain experience need")
+    monkeypatch.delenv("RBA_SCORER", raising=False)
+    assert improved.prepare_doc(doc, JD) is doc
+    monkeypatch.setenv("RBA_SCORER", "improved")
+    out = improved.prepare_doc(doc, JD)
+    assert [b.enabled for b in out.all_bullets()] == [True, False]
 
 
 def test_stuffed_line_flagged_real_sentence_not():

@@ -79,6 +79,8 @@ def _resolve(request: Request, body):
     if not jd.strip():
         raise HTTPException(
             400, "set a job description or pick a role to score against")
+    from rba.ats.improved import prepare_doc      # no-op unless RBA_SCORER=improved
+    doc = prepare_doc(doc, jd)
     return session, doc, (jd, required, preferred, synthetic)
 
 

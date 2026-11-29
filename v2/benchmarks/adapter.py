@@ -66,9 +66,13 @@ def candidate(doc: ResumeDoc, cid: str = "") -> Candidate:
 CACHE = DenseCache(maxsize=200_000)
 
 
-def score_docs(docs: list[ResumeDoc], jd_text: str, *, use_dense: bool = True):
-    """Score documents against one JD in a single batch. Returns `Scored`s."""
-    req = jd_skills(jd_text)
+def score_docs(docs: list[ResumeDoc], jd_text: str, *, use_dense: bool = True,
+               shortcut_skills: bool = True):
+    """Score documents against one JD in a single batch. Returns `Scored`s.
+
+    `shortcut_skills=False` passes no caller skills (the improved path then uses
+    only its own LLM-extracted JD skills)."""
+    req = jd_skills(jd_text) if shortcut_skills else []
     return score_many([candidate(d, str(i)) for i, d in enumerate(docs)], jd_text,
                       required_skills=req, preferred_skills=[],
                       use_dense=use_dense, cache=CACHE)

@@ -1,0 +1,41 @@
+Fetching 1031 files:   0%|          | 0/1031 [00:00<?, ?it/s]Fetching 1031 files:  95%|█████████▍| 977/1031 [00:00<00:00, 9762.19it/s]Fetching 1031 files: 100%|██████████| 1031/1031 [00:00<00:00, 9763.27it/s]
+panel: 1557 pairs over 4 datasets
+  212/1557  3.1 pairs/s
+  400/1557  3.3 pairs/s
+  604/1557  3.7 pairs/s
+  828/1557  3.9 pairs/s
+  1026/1557  4.1 pairs/s
+  1279/1557  4.8 pairs/s
+  1401/1557  4.9 pairs/s
+
+base  headline AUC(Good vs No) = 0.5136
+  0xnbk         n= 465 auc=0.697 perJD=0.84345174353633 spearman=0.251
+  cnamuangtoun  n= 483 auc=0.713 perJD=0.8850629483238178
+  netsol        n= 339 auc=0.231 perJD=0.24873737373737373 spearman=0.389
+  screening     n= 270 auc=0.413 perJD=0.5315555555555556
+Fetching 1031 files:   0%|          | 0/1031 [00:00<?, ?it/s]Fetching 1031 files:  73%|███████▎  | 752/1031 [00:00<00:00, 7515.94it/s]Fetching 1031 files: 100%|██████████| 1031/1031 [00:00<00:00, 7905.10it/s]
+panel: 1557 pairs over 4 datasets
+  212/1557  109.0 pairs/s
+  400/1557  129.5 pairs/s
+  604/1557  118.2 pairs/s
+  828/1557  124.6 pairs/s
+  1026/1557  126.9 pairs/s
+  1279/1557  118.0 pairs/s
+  1401/1557  122.7 pairs/s
+
+s1  headline AUC(Good vs No) = 0.7106
+  0xnbk         n= 465 auc=0.816 perJD=0.8455823270296955 spearman=0.392
+  cnamuangtoun  n= 483 auc=0.744 perJD=0.9257213438735178
+  netsol        n= 339 auc=0.856 perJD=0.9912280701754387 spearman=0.472
+  screening     n= 270 auc=0.427 perJD=0.5458888888888889
+
+vs base: {
+ "ref": "base",
+ "delta_headline": 0.1969539835719457,
+ "worst_dataset_delta": 0.013269402319357693,
+ "ci95": [
+  0.05621157835429407,
+  0.28730125487497415
+ ],
+ "decision": "ACCEPT"
+}
