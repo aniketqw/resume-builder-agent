@@ -113,3 +113,15 @@ def test_isotonic_is_monotone_and_clamped():
     assert ys == sorted(ys)
     assert improved.calibrate(0.0, t) == 10 and improved.calibrate(0.9, t) == 50
     assert abs(improved.calibrate(0.25, t) - 25) < 1e-9        # 30 and 20 pooled
+
+
+def test_alias_fallback_gives_skills_channel_when_llm_has_none(monkeypatch):
+    monkeypatch.setenv("RBA_SCORER", "improved")
+    monkeypatch.setenv("RBA_SKILLS_MODE", "cache")          # unseen JD -> no LLM skills
+    resume = "Built Python data pipelines on AWS and maintained Docker images for the data team"
+    jd = JD + " Kubernetes experience is a plus for this role at our company today."
+    monkeypatch.setenv("RBA_SKILLS_FALLBACK", "off")
+    _, off = improved.score_parts(None, resume, jd, ["python", "aws", "docker"], [], [])
+    monkeypatch.delenv("RBA_SKILLS_FALLBACK")
+    _, on = improved.score_parts(None, resume, jd, ["python", "aws", "docker"], [], [])
+    assert "skills" not in off and 0.0 < on["skills"] < 1.0

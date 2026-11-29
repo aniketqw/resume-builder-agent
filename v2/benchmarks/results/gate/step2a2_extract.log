@@ -1,0 +1,24 @@
+Fetching 1031 files:   0%|          | 0/1031 [00:00<?, ?it/s]Fetching 1031 files:  76%|███████▌  | 781/1031 [00:00<00:00, 7809.37it/s]Fetching 1031 files: 100%|██████████| 1031/1031 [00:00<00:00, 8098.02it/s]
+80 unique JDs to extract; cache /tmp/fresh2.json
+  10/80 failed=0 45s
+  20/80 failed=0 66s
+  30/80 failed=0 92s
+  40/80 failed=0 121s
+  50/80 failed=0 145s
+  60/80 failed=0 164s
+  70/80 failed=0 190s
+  80/80 failed=0 215s
+done: 80 JDs, 0 failed, 215s
+Fetching 1031 files:   0%|          | 0/1031 [00:00<?, ?it/s]Fetching 1031 files:  74%|███████▍  | 768/1031 [00:00<00:00, 7670.79it/s]Fetching 1031 files: 100%|██████████| 1031/1031 [00:00<00:00, 8024.91it/s]
+100 unique JDs to extract; cache /tmp/fresh2.json
+  10/100 failed=0 24s
+  20/100 failed=0 40s
+  30/100 failed=0 50s
+  40/100 failed=0 112s
+  50/100 failed=0 128s
+  60/100 failed=0 144s
+  70/100 failed=0 155s
+  80/100 failed=0 166s
+  90/100 failed=0 182s
+  100/100 failed=0 223s
+done: 100 JDs, 0 failed, 223s

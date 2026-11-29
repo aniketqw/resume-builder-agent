@@ -40,7 +40,8 @@ PANEL = {"0xnbk": 30, "cnamuangtoun": 30, "netsol": 30, "screening": 100}
 SCORERS = {
     # product default, as benchmarked so far (shortcut skills)
     "baseline": {"env": {"RBA_SCORER": "default"}, "shortcut": True},
-    # RBA_SCORER=improved: validity guard, capped BM25, LLM JD skills, stuffing guard
+    # RBA_SCORER=improved: validity guard, capped BM25, LLM JD skills (alias-table
+    # fallback when none), stuffing guard
     "improved": {"env": {"RBA_SCORER": "improved", "RBA_SKILLS_MODE": "cache"}, "shortcut": False},
 }
 

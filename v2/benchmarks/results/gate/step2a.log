@@ -1,0 +1,50 @@
+Fetching 1031 files:   0%|          | 0/1031 [00:00<?, ?it/s]Fetching 1031 files:  74%|███████▍  | 767/1031 [00:00<00:00, 7646.31it/s]Fetching 1031 files: 100%|██████████| 1031/1031 [00:00<00:00, 7986.07it/s]
+80 unique JDs to extract; cache /tmp/fresh.json
+  10/80 failed=0 0s
+  20/80 failed=0 23s
+  30/80 failed=0 130s
+  40/80 failed=0 218s
+  50/80 failed=0 308s
+  60/80 failed=0 360s
+  70/80 failed=0 477s
+  80/80 failed=0 592s
+done: 80 JDs, 0 failed, 592s
+Fetching 1031 files:   0%|          | 0/1031 [00:00<?, ?it/s]Fetching 1031 files:  83%|████████▎ | 851/1031 [00:00<00:00, 8509.07it/s]Fetching 1031 files: 100%|██████████| 1031/1031 [00:00<00:00, 8595.62it/s]
+100 unique JDs to extract; cache /tmp/fresh.json
+  10/100 failed=0 74s
+  20/100 failed=0 133s
+  30/100 failed=0 155s
+  40/100 failed=0 236s
+  50/100 failed=0 292s
+  60/100 failed=0 333s
+  70/100 failed=0 352s
+  80/100 failed=0 367s
+  90/100 failed=0 417s
+  100/100 failed=0 567s
+done: 100 JDs, 0 failed, 567s
+Fetching 1031 files:   0%|          | 0/1031 [00:00<?, ?it/s]Fetching 1031 files:  76%|███████▌  | 779/1031 [00:00<00:00, 7775.07it/s]Fetching 1031 files: 100%|██████████| 1031/1031 [00:00<00:00, 8110.63it/s]
+panel: 1557 pairs over 4 datasets
+  212/1557  105.9 pairs/s
+  400/1557  128.2 pairs/s
+  604/1557  118.1 pairs/s
+  828/1557  124.2 pairs/s
+  1026/1557  127.2 pairs/s
+  1279/1557  123.0 pairs/s
+  1401/1557  128.8 pairs/s
+
+s2a  headline AUC(Good vs No) = 0.6657
+  0xnbk         n= 465 auc=0.781 perJD=0.8379725287244085 spearman=0.364
+  cnamuangtoun  n= 483 auc=0.649 perJD=0.8810145076915263
+  netsol        n= 339 auc=0.852 perJD=0.9912280701754387 spearman=0.508
+  screening     n= 270 auc=0.380 perJD=0.5002222222222222
+
+vs s1: {
+ "ref": "s1",
+ "delta_headline": -0.04483344057083327,
+ "worst_dataset_delta": -0.09531575609314125,
+ "ci95": [
+  -0.09345132468076783,
+  0.008164030186128721
+ ],
+ "decision": "REJECT"
+}

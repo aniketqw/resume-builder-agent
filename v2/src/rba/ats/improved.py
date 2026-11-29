@@ -38,7 +38,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..resume.document import ResumeDoc
+from ..resume.document import ResumeDoc, _skill_candidates
 from ..resume.selection import copy_doc
 from .batch import DenseCache
 from .corpus import background_corpus
@@ -459,4 +459,10 @@ def score_parts(dense, text: str, jd_text: str, resume_skills, required, preferr
     if skills is None and has_skills(required, preferred):
         skills = weighted_jaccard(resume_skills, required=required,
                                   preferred=preferred).score
+    elif skills is None and os.environ.get("RBA_SKILLS_FALLBACK", "alias") == "alias":
+        # No LLM skills and none supplied: use the JD's alias-table skills
+        # (default on; RBA_SKILLS_FALLBACK=off disables). ITERATIONS.md step 2b.
+        found = sorted(set(_skill_candidates(jd_text)))
+        if found:
+            skills = weighted_jaccard(resume_skills, required=found, preferred=[]).score
     return fuse({"dense": dense, "lexical": bm25_capped(text, jd_text), "skills": skills})

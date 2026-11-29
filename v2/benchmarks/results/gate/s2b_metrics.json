@@ -1,0 +1,39 @@
+{
+ "name": "s2b",
+ "scorer": "improved_fb",
+ "metrics": {
+  "0xnbk": {
+   "n": 465,
+   "auc_good_vs_no": 0.8156064810057205,
+   "spearman": 0.391702039323956,
+   "per_jd_auc": 0.8455823270296955
+  },
+  "cnamuangtoun": {
+   "n": 483,
+   "auc_good_vs_no": 0.7905680891546616,
+   "per_jd_auc": 0.9422430830039525
+  },
+  "netsol": {
+   "n": 339,
+   "auc_good_vs_no": 0.8556279069767442,
+   "spearman": 0.4715589371679278,
+   "per_jd_auc": 0.9912280701754387
+  },
+  "screening": {
+   "n": 270,
+   "auc_good_vs_no": 0.4265722569134701,
+   "per_jd_auc": 0.5458888888888889
+  },
+  "headline": 0.7220936835126491
+ },
+ "vs": {
+  "ref": "s1",
+  "delta_headline": 0.011540726646733779,
+  "worst_dataset_delta": 0.0,
+  "ci95": [
+   -0.005304466540404048,
+   0.032919018139936654
+  ],
+  "decision": "ACCEPT"
+ }
+}

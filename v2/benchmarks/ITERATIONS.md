@@ -12,6 +12,9 @@ Rejected steps are reverted and still recorded here.
 |---|---|---|---|---|
 | 0 | Reference: product default scorer | 0.5136 | n/a | n/a |
 | 1 | `RBA_SCORER=improved` routes the live path through the fixes | 0.7106 | +0.197 (+0.056, +0.287) | ACCEPT |
+| 2a | Skill extraction via project LLM clients, local llama3.1 only | 0.6657 | -0.045 (-0.093, +0.008) | REJECT (confounded: model changed) |
+| 2a' | Same, original glm-first model chain (vs 2b) | 0.7144 | -0.008 (-0.050, +0.020) | REJECT (cnamuangtoun -0.058); reverted |
+| 2b | Alias-table fallback when a JD has no LLM skills | 0.7221 | +0.012 (-0.005, +0.033) | ACCEPT |
 
 ## Step 1: wire the fixes into the product scorer
 `RBA_SCORER=improved` (default off) makes `_score_from_parts` use the
@@ -23,3 +26,28 @@ Reading: most of the headline gain is netsol, where the validity guard was
 tuned (not independent evidence). Excluding netsol the gains are +0.119,
 +0.031, +0.014. Screening stays at chance, as expected for noise labels.
 Existing default behaviour is unchanged (a test covers the switch both ways).
+
+## Step 2: reuse the project's LLM clients; fall back to alias-table skills
+2a. `llm_jd_skills` now calls `OllamaClient` / `GroqClient` (same
+`LLM_PROVIDER` switch, config and schema validation as the app) instead of
+raw HTTP. Re-extracting 40 JDs: 40/40 succeeded; skill lists overlap only
+0.28 (Jaccard) with the cached ones. Full gate with every panel JD
+re-extracted by local llama3.1 alone: headline 0.7106 -> 0.6657, REJECT by
+the rule (cnamuangtoun 0.744 -> 0.649). Confound: the committed cache came
+mostly from glm-5.3:cloud (381 of 466 entries; llama3.1 85), and llama3.1
+lists more skills per JD (8.0 required vs 6.3). Finding that stands either
+way: the headline is sensitive to WHICH model extracts the skills.
+2b. When a JD has no LLM skills (29% of cnamuangtoun pairs) and no caller
+skills, the JD's alias-table skills are used. Per dataset AUC: cnamuangtoun
+0.744 -> 0.791; others unchanged (they already have ~100% coverage).
+Now the default (RBA_SKILLS_FALLBACK=off disables).
+2a'. Re-run with the original model chain (glm-5.3:cloud first, 180/180 JDs
+answered by glm) through the project clients, compared with 2b: headline
+-0.008 (CI includes 0) but cnamuangtoun 0.791 -> 0.732, a drop over the
+0.02 per-dataset limit, so REJECT and the client refactor was reverted
+(direct HTTP call kept). The refactor was meant to be behaviour-neutral;
+what the data shows is that regenerating skill lists with the same model
+already moves a dataset's AUC by ~0.06, i.e. extraction randomness is a
+larger effect than the client change. Action item (not done): make
+extraction deterministic (temperature 0) before judging further
+extraction changes.
