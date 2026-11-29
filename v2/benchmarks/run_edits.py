@@ -38,7 +38,7 @@ RESULTS = Path(__file__).parent / "results"
 KS = [0, 1, 2, 3, 4, 5]
 
 
-SC: dict = {"fn": None}
+SC: dict = {"fn": None, "product": False, "spec": None, "pool": []}
 
 
 def make_scorer(name: str):
@@ -49,6 +49,12 @@ def make_scorer(name: str):
     (dense / lexical / skills) so a gain can be traced to its channel.
     """
     if name == "baseline":
+        return None
+    if name in ("P", "PS"):                      # product path, RBA_SCORER=improved
+        import os
+        os.environ.update({"RBA_SCORER": "improved", "RBA_SKILLS_MODE": "cache"})
+        SC["product"] = True
+        SC["spec"] = (3, 0.5) if name == "PS" else None   # step 5: minus 0.5 x mean of 3 unrelated JDs
         return None
     from rba.ats import improved
     only = {"D": {"dense": 1.0}, "X": {"lexical": 1.0}, "K": {"skills": 1.0}}
@@ -65,6 +71,17 @@ def S(doc_list, jd):
     """Score (x100) for each doc with the selected scorer."""
     if SC["fn"]:
         return [SC["fn"](d, jd) * 100 for d in doc_list]
+    if SC["product"]:
+        from rba.ats import improved
+        docs = [improved.prepare_doc(d, jd) for d in doc_list]
+        out = [s.raw for s in adapter.score_docs(docs, jd, shortcut_skills=False)]
+        if SC["spec"]:
+            k, lam = SC["spec"]
+            others = [j for j in SC["pool"] if j != jd][:k]
+            for other in others:
+                for i, s in enumerate(adapter.score_docs(docs, other, shortcut_skills=False)):
+                    out[i] -= lam * s.raw / k
+        return [x * 100 for x in out]
     return [s.raw * 100 for s in adapter.score_docs(doc_list, jd)]
 
 
@@ -295,7 +312,7 @@ def main(argv=None) -> None:
     ap.add_argument("--n", type=int, default=100, help="targets per experiment")
     ap.add_argument("--n-budget", type=int, default=20, help="resumes for E4 (slow)")
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--scorer", default="baseline", choices=["baseline", "L", "R", "D", "X", "K"])
+    ap.add_argument("--scorer", default="baseline", choices=["baseline", "L", "R", "D", "X", "K", "P", "PS"])
     ap.add_argument("--only", default="all", help="'all' or comma list of e1,e2")
     ap.add_argument("--cached-skills-only", action="store_true",
                     help="only targets whose JD has LLM skills in the cache (same targets for every scorer)")
@@ -313,6 +330,7 @@ def main(argv=None) -> None:
         pairs = data.load_cnamuangtoun()
     else:
         pairs = data.load_netsol()
+    SC["pool"] = [p.jd for p in {q.group: q for q in data.jd_subset(pairs, 12)}.values()]
     pools = Pools(pairs)
     low = [p for p in pairs if p.tier == 0]
     mid = [p for p in pairs if p.tier == 1]

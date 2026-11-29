@@ -43,6 +43,9 @@ SCORERS = {
     # RBA_SCORER=improved: validity guard, capped BM25, LLM JD skills (alias-table
     # fallback when none), stuffing guard
     "improved": {"env": {"RBA_SCORER": "improved", "RBA_SKILLS_MODE": "cache"}, "shortcut": False},
+    # step 5 experiment: score minus 0.5 x mean score against 3 unrelated JDs
+    "specificity": {"env": {"RBA_SCORER": "improved", "RBA_SKILLS_MODE": "cache"},
+                    "shortcut": False, "specificity": (3, 0.5)},
 }
 
 
@@ -81,13 +84,23 @@ def run(scorer: str, pairs: list[data.Pair]) -> list[dict]:
     for p in pairs:
         by_jd.setdefault(p.group, []).append(p)
     rows, t0, done = [], time.time(), 0
+    spec = cfg.get("specificity")
+    keys = sorted(by_jd)
     for jd_pairs in by_jd.values():
         jd = jd_pairs[0].jd
         docs = [improved.prepare_doc(adapter.to_doc(p.resume), jd) for p in jd_pairs]
         scored = adapter.score_docs(docs, jd, shortcut_skills=cfg["shortcut"])
-        for p, s in zip(jd_pairs, scored, strict=True):
+        generic = [0.0] * len(jd_pairs)
+        if spec:
+            k, lam = spec
+            own = keys.index(jd_pairs[0].group)
+            others = [by_jd[keys[(own + 1 + 7 * j) % len(keys)]][0].jd for j in range(k)]
+            for other in others:
+                for i, s in enumerate(adapter.score_docs(docs, other, shortcut_skills=cfg["shortcut"])):
+                    generic[i] += lam * s.raw / k
+        for p, s, g in zip(jd_pairs, scored, generic, strict=True):
             rows.append({"id": p.id, "ds": p.dataset, "tier": p.tier, "label": p.score,
-                         "group": p.group, "score": s.raw})
+                         "group": p.group, "score": s.raw - g})
         done += len(jd_pairs)
         if done % 200 < len(jd_pairs):
             print(f"  {done}/{len(pairs)}  {done / (time.time() - t0):.1f} pairs/s", flush=True)

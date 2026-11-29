@@ -17,6 +17,7 @@ Rejected steps are reverted and still recorded here.
 | 2b | Alias-table fallback when a JD has no LLM skills | 0.7221 | +0.012 (-0.005, +0.033) | ACCEPT |
 | 3 | Alias-aware matching of LLM skills in the resume | 0.7108 | -0.011 (-0.019, -0.003) | REJECT; reverted |
 | 4 | Dense-heavier weights 0.7/0.2/0.1 (was 0.5/0.2/0.3) | 0.7057 | -0.016 (-0.045, +0.014) | REJECT; reverted |
+| 5 | Specificity: score minus 0.5 x mean score vs 3 unrelated JDs | 0.7231 | +0.001 (-0.014, +0.017) | REJECT by rule (fails lower bound); strong on edit guard, see below; kept as experiment only |
 
 ## Step 1: wire the fixes into the product scorer
 `RBA_SCORER=improved` (default off) makes `_score_from_parts` use the
@@ -71,3 +72,24 @@ vs step 2b: headline 0.7221 -> 0.7057; 0xnbk 0.816 -> 0.800 (Spearman 0.392 ->
 netsol 0.856 -> 0.868, screening 0.427 -> 0.400. REJECT, default weights
 kept. Reading: skills still adds separation once it is LLM-sourced with the
 alias fallback; the earlier "skills adds little" came from the shortcut skills.
+
+## Step 5: specificity (generic-text baseline subtraction)
+Hypothesis: irrelevant bullets raise the score against every JD, so subtract
+how much the resume scores against unrelated JDs. K=3 unrelated JDs, weight
+0.5, fixed before running.
+Gate vs step 2b: headline 0.7221 -> 0.7231 (+0.001, CI -0.014..+0.017).
+Per dataset AUC: 0xnbk 0.816 -> 0.802, cnamuangtoun 0.791 -> 0.799, netsol
+0.856 -> 0.861, screening 0.427 -> 0.431. Fails the fixed rule on criterion
+(c) (lower bound -0.014 < -0.01), so REJECT as the rule is written.
+But the rule scores the global ranking, not what this step targets:
+ - Ranking within a JD (mean per-JD AUC) improved on all four datasets:
+   0xnbk 0.846 -> 0.863, cnamuangtoun 0.942 -> 0.951, netsol 0.991 -> 1.000,
+   screening 0.546 -> 0.583.
+ - Edit test E1 (cnamuangtoun, 81 pairs, +5 bullets): relevant +2.08 -> +1.47,
+   irrelevant +1.28 -> +0.58; relevant/irrelevant ratio 1.63x -> 2.56x.
+   Stuffed fake bullet stays suppressed (+0.04 -> +0.03).
+Not shipped: the rule stands, and changing it after seeing this result would
+be bending it. It is the most promising lead so far; the open decision is
+whether the accept rule should also include per-JD AUC and the edit ratio
+(the two things a resume-editing product actually relies on).
+Code kept for reproducibility: gate scorer `specificity`, run_edits `P`/`PS`.

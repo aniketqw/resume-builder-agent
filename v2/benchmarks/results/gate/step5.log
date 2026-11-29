@@ -1,0 +1,26 @@
+Fetching 1031 files:   0%|          | 0/1031 [00:00<?, ?it/s]Fetching 1031 files:  76%|███████▌  | 780/1031 [00:00<00:00, 7795.01it/s]Fetching 1031 files: 100%|██████████| 1031/1031 [00:00<00:00, 8099.10it/s]
+panel: 1557 pairs over 4 datasets
+  212/1557  51.9 pairs/s
+  400/1557  51.2 pairs/s
+  604/1557  44.6 pairs/s
+  828/1557  45.0 pairs/s
+  1026/1557  44.4 pairs/s
+  1279/1557  42.8 pairs/s
+  1401/1557  42.2 pairs/s
+
+s5  headline AUC(Good vs No) = 0.7231
+  0xnbk         n= 465 auc=0.802 perJD=0.8625936323492714 spearman=0.370
+  cnamuangtoun  n= 483 auc=0.799 perJD=0.9512154150197627
+  netsol        n= 339 auc=0.861 perJD=1.0 spearman=0.476
+  screening     n= 270 auc=0.431 perJD=0.5825555555555556
+
+vs s2b: {
+ "ref": "s2b",
+ "delta_headline": 0.00103052014085947,
+ "worst_dataset_delta": -0.013701914842599305,
+ "ci95": [
+  -0.014400734836568205,
+  0.01736852502207695
+ ],
+ "decision": "REJECT"
+}
