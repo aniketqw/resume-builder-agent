@@ -1,0 +1,19 @@
+{
+ "pairs": 2687,
+ "bullets": 50305,
+ "fp_bullets": 7,
+ "fp_bullet_rate": 0.00013915117781532652,
+ "resumes_with_fp": 6,
+ "fp_resume_rate": 0.002232973576479345,
+ "refused_valid_pairs": 0,
+ "stuffed_tested": 2687,
+ "stuffed_caught": 2514,
+ "tp_rate": 0.9356159285448455,
+ "fp_examples": [
+  "project, Microsoft Project, SharePoint, Oct, personnel, processes, test products, research, sales, SQL, SQL Server, strategy, structured, sy",
+  "Skillsacademic, administrative support, advertisements, Attention to Detail, trial balance, billing, bookkeeping, Customer Service, Data Ent",
+  "record keeping, recording, reporting, retail, Sales, scheduling, scripts, script, shipping, Spanish, supervisor, Supply Chain, switchboard, ",
+  "Skillsaccounting, accountant, accounts payable, accounts receivable, billing, book, CPT, finance, financial, financial accounting, financial",
+  "Management Analyst II backup.2018-2019Tactical Diversion Squad\u2019s (TDS) Data Analyst IV"
+ ]
+}

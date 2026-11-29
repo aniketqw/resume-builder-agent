@@ -418,6 +418,34 @@ P5 Requirement-by-requirement matching.
   (labels computed from embeddings, circular with our dense channel),
   SantoshDN/ai-resume-screening-dataset (structured fields, no JD text).
 
+9.7 Iterative improvement loop (full detail: benchmarks/ITERATIONS.md)
+  Each change was measured on a fixed 1,557-pair panel through the product
+  scoring path, with an accept rule fixed in advance (headline = mean
+  Good-vs-No-Fit AUC over four datasets must improve, no dataset may drop
+  more than 0.02, bootstrap lower bound above -0.01). Reference: 0.514.
+  Step 1  RBA_SCORER=improved switch in the live path ..... 0.711  ACCEPT
+  Step 2a LLM extraction via project clients ............... 0.666 / 0.714
+          REJECT (reverted). Same-model re-extraction moved one dataset's
+          AUC by ~0.06: extraction randomness is a bigger effect than the
+          change under test (determinism is an open item).
+  Step 2b Alias-table skills fallback when the LLM gave none  0.722  ACCEPT
+  Step 3  Alias-aware matching of LLM skills ............... 0.711  REJECT
+  Step 4  Dense-heavier weights 0.7/0.2/0.1 ................ 0.706  REJECT
+  Step 5  Specificity (minus score vs 3 unrelated JDs) ..... 0.723  REJECT
+          by the rule (+0.001, lower bound -0.014), BUT within-JD ranking
+          improved on all four datasets and the relevant/irrelevant bullet
+          gain ratio rose from 1.63x to 2.56x. Most promising lead; the
+          open question is whether the rule should also score per-JD AUC
+          and the edit ratio.
+  Step 6  Top-k dense pooling option ....................... 0.718  REJECT
+  Step 7  Guards re-checked out of sample .................. PASS
+          (0.014% of genuine bullets flagged; 93.6% of stuffed caught)
+  Step 8  Calibration as an 80% band ....................... REJECT
+          (covers 66%, width 54 label points)
+  Net: only steps 1 and 2b changed the shipped behaviour (both behind
+  RBA_SCORER=improved, default off). Most ideas that looked reasonable did
+  not survive measurement, which is the point of the loop.
+
 ---------------------------------------------------------------------
 10. SUGGESTED NEXT STEPS
 ---------------------------------------------------------------------

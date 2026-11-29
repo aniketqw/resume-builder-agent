@@ -19,6 +19,8 @@ Rejected steps are reverted and still recorded here.
 | 4 | Dense-heavier weights 0.7/0.2/0.1 (was 0.5/0.2/0.3) | 0.7057 | -0.016 (-0.045, +0.014) | REJECT; reverted |
 | 5 | Specificity: score minus 0.5 x mean score vs 3 unrelated JDs | 0.7231 | +0.001 (-0.014, +0.017) | REJECT by rule (fails lower bound); strong on edit guard, see below; kept as experiment only |
 | 6 | Dense = mean of 3 best chunk cosines (RBA_DENSE_POOL=topk) | 0.7183 | -0.004 (-0.010, +0.001) | REJECT; reverted |
+| 7 | Out-of-sample check of the stuffing and validity guards | n/a | n/a | PASS (no change needed) |
+| 8 | Calibration as a band (10th-90th percentile of residuals) | n/a | n/a | REJECT; reverted |
 
 ## Step 1: wire the fixes into the product scorer
 `RBA_SCORER=improved` (default off) makes `_score_from_parts` use the
@@ -102,3 +104,26 @@ not disagree. Panel vs step 2b: headline 0.7221 -> 0.7183; per-JD AUC fell on
 (0.546 -> 0.495). Reverted, including the edits to batch.py/attribution.py.
 The earlier hint that it helped "gap closing" (28% vs 6%) did not carry over
 to any label-agreement metric, so it is not worth a change to the hot path.
+
+## Step 7: re-check the guards on data they were not tuned on
+Thresholds were set while looking at netsol / the screening data. Check on
+0xnbk + cnamuangtoun (2,687 pairs, 50,305 bullets; never used to set them),
+rule fixed in advance: wrongly flagged < 1% of bullets, >= 90% of
+deliberately stuffed bullets caught.
+ - Genuine bullets flagged as stuffed: 7 / 50,305 (0.014%), in 6 resumes
+   (0.22%). Examples are keyword dumps ("Skills accounting, accountant,
+   accounts payable, ..."), which arguably should not count as evidence.
+ - Valid pairs refused by the validity guard: 0 / 2,687.
+ - Deliberately stuffed bullets caught: 2,514 / 2,687 (93.6%).
+PASS on both criteria, so thresholds stay. Script: benchmarks/check_guards.py,
+output results/guard_check.json. Caveat: no labelled "stuffed" data exists;
+the positives are synthetic.
+
+## Step 8: calibration as a band instead of a single number
+Isotonic map raw score -> label score fitted on half of the 0xnbk JDs, plus
+the 10th-90th percentile of the residuals as a band, tested on the other
+half. Criterion fixed in advance: coverage of the nominal 80% band within
++-7 points. Result: coverage 66%, mean band width 54.5 label points (the
+labels span ~70). Too wide to inform and still over-confident, so not
+shipped. The point calibration (error 20.2 vs 22.3 for the mean) remains the
+only usable result; it is weak.

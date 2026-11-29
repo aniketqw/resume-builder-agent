@@ -1,6 +1,6 @@
-Fetching 1031 files:   0%|          | 0/1031 [00:00<?, ?it/s]Fetching 1031 files:  73%|███████▎  | 754/1031 [00:00<00:00, 7526.84it/s]Fetching 1031 files: 100%|██████████| 1031/1031 [00:00<00:00, 7932.00it/s]
+Fetching 1031 files:   0%|          | 0/1031 [00:00<?, ?it/s]Fetching 1031 files:  72%|███████▏  | 740/1031 [00:00<00:00, 7384.22it/s]Fetching 1031 files: 100%|██████████| 1031/1031 [00:00<00:00, 7813.28it/s]
 fitted weights (on 0xnbk): {'dense': 0.813076640153541, 'lexical': 0.1085868965119636, 'skills': 0.07833646333449552}
-calibration: test MAE 20.18 vs train-mean 22.33 (label points)
+calibration: test MAE 20.18 vs train-mean 22.33 (label points); 80% band covers 0.66, mean width 54.5
 
 == 0xnbk  n=1385 stuffed_pairs=3 rejected_invalid=1 llm_skill_cov=1.00
   V0 baseline (3-ch, shortcut skills)    spear=0.149 aucGN=0.622 aucGP=0.564 aucPN=0.565 perJD=0.782
