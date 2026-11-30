@@ -7,113 +7,300 @@
 \usepackage{pgfplots}
 \usepackage{hyperref}
 \usepackage{caption}
+\usepackage{float}
 \pgfplotsset{compat=1.17}
 \definecolor{good}{HTML}{2E7D32}
 \definecolor{bad}{HTML}{C62828}
 \definecolor{base}{HTML}{757575}
 \definecolor{imp}{HTML}{1565C0}
-\hypersetup{colorlinks=true,linkcolor=imp,urlcolor=imp}
+\definecolor{mid}{HTML}{EF6C00}
+\hypersetup{colorlinks=true,linkcolor=imp,urlcolor=imp,citecolor=imp}
+\captionsetup{font=small,labelfont=bf}
+
+% shared chart styles
+\pgfplotsset{
+  barchart/.style={ybar,height=6.2cm,width=0.92\linewidth,bar width=10pt,enlarge x limits=0.15,
+    nodes near coords,every node near coord/.append style={font=\tiny,/pgf/number format/fixed,/pgf/number format/precision=2},
+    legend style={at={(0.5,1.04)},anchor=south,legend columns=-1,font=\small},
+    tick label style={font=\small},ymajorgrids=true,grid style={gray!25}},
+  chance/.style={extra y ticks={0.5},extra y tick style={grid=major,grid style={dashed,gray}},extra y tick labels={}},
+  linechart/.style={height=6cm,width=0.46\linewidth,ymajorgrids=true,grid style={gray!25},
+    tick label style={font=\scriptsize},label style={font=\small},title style={font=\small},
+    legend style={font=\scriptsize,at={(0.03,0.97)},anchor=north west}}
+}
 
 \title{Measuring and Improving a Resume-vs-Job-Description Match Scorer\\
 on Public Data: What Got Better, What Did Not, and Why}
 \author{v2 Resume Builder Agent, \texttt{ats-benchmarks} branch}
 \date{December 2026}
 
-\sloppy\begin{document}
+\sloppy
+\begin{document}
 \maketitle
 
 \begin{abstract}
 The product scorer fuses embedding similarity, keyword overlap and skills coverage into one 0--100 match score, with no language model at scoring time. We tested it on public resume/job datasets and on controlled edit experiments. The original scorer ranked fit barely above chance (mean Good-vs-No-Fit AUC $0.514$), could be inflated by keyword stuffing, and gave high scores to gibberish. An opt-in ``improved'' path raised the headline AUC to $0.738$ and made irrelevant padding worth about six times less than relevant content. A dozen further ideas were tested against rules written in advance; none was adopted. One weakness remains: pasting a sentence from the job description raises the score about six times more than a genuine bullet. All labels are machine-written, so nothing here shows agreement with recruiters. Every number comes from the logs in \texttt{benchmarks/ITERATIONS.md} and \texttt{trace.md}.
 \end{abstract}
 
+\tableofcontents
+
+%--------------------------------------------------------------------
 \section{Introduction}
 Resume builders and applicant-tracking tools show a single ``match score'' between a resume and a job description (JD). Users edit their resume until the number rises, so the score must reward relevance, not length, keyword dumping or copied text. Public evidence on whether such scores do this is thin, and the labels available are mostly machine-written.
 
 We study one deployed scorer, the ATS scorer of the v2 Resume Builder Agent. It is deterministic, uses no language model at scoring time, and gives exact per-bullet ``what if I remove this'' deltas. We ask two questions: (Q1) does its ranking agree with fit labels on public datasets, and (Q2) when it says a bullet helps, does it help for the right reason?
 
 \paragraph{Contributions.}
-(1) A measurement of the original scorer on three public datasets plus a noise-label control, and a set of paired edit tests for padding, stuffing and copying. (2) An opt-in improved path whose headline AUC is $0.738$ vs $0.514$, with padding of irrelevant content worth six times less than relevant content. (3) A record of a dozen further ideas, each tested against a rule written before the result; none was adopted, which narrows where effort should go. (4) A weakness that remains open and is shown to be hard to fix from text alone: copying a JD sentence into a resume.
+(1) A measurement of the original scorer on three public datasets plus a noise-label control, with paired edit tests for padding, stuffing and copying. (2) An opt-in improved path whose headline AUC is $0.738$ against $0.514$, with irrelevant padding worth six times less than relevant content. (3) A record of a dozen further ideas, each tested against a rule written before the result; none was adopted, which narrows where effort should go. (4) A weakness that remains open and is shown to be hard to fix from text alone: copying a JD sentence into a resume.
 
 \section{Background and Related Work}
 The scorer's fusion follows the argument of Bruch et al.~\cite{bruch2022} that a convex combination of lexical and dense scores is a strong, simple choice for hybrid retrieval, and its design notes follow the second-place system of the TalentCLEF 2026 resume-ranking task~\cite{talentclef}. The channels use standard components: BM25~\cite{robertson2009} for lexical overlap and the BGE small English embedding model~\cite{bge2023} for semantic similarity. Ranking quality is reported as AUC~\cite{hanley1982}, and confidence intervals use the bootstrap~\cite{efron1993} resampled by JD, since pairs sharing a JD are not independent.
 
+%--------------------------------------------------------------------
 \section{Method and Experimental Design}
 \subsection{The scorer under test}
-Dense (bge-small cosine between the JD and resume chunks, averaged; weight 0.5), lexical (BM25 against a background corpus; 0.2) and skills (weighted coverage of the JD's skills; 0.3) are combined by a weighted sum; channels that are unavailable share their weight among the rest. The result is deterministic and bit-exact, so the number shown beside a bullet is a true re-score.
+Three channels are combined by a weighted sum:
+\begin{center}
+\begin{tabular}{llp{9.5cm}}
+\toprule
+Channel & Weight & What it measures\\
+\midrule
+Dense & 0.5 & cosine between the JD and resume chunks in the bge-small embedding space, chunks averaged\\
+Lexical & 0.2 & BM25 keyword overlap, scored against a background corpus of job texts\\
+Skills & 0.3 & weighted coverage of the JD's skills by the resume's skills\\
+\bottomrule
+\end{tabular}
+\end{center}
+Channels that are unavailable (for example, a JD naming no known skill) share their weight among the rest. The result is deterministic and bit-exact, so the number shown beside a bullet is a true re-score.
 
 \subsection{The improved path}
-Enabled by one setting (\texttt{RBA\_SCORER=improved}, default off, readable from \texttt{.env}); the default path is unchanged and a test checks the switch both ways. Components: a \emph{validity guard} that scores empty or garbage input as zero; \emph{capped BM25} so made-up words cannot dominate; \emph{LLM-extracted JD skills} (JD text only, cached) with an alias-table fallback when none are found; a \emph{stuffing guard} that disables keyword-dump bullets; and \emph{specificity}, which subtracts half of the mean score the resume earns against three unrelated role postings.
+Enabled by one setting (\texttt{RBA\_SCORER=improved}, default off, readable from \texttt{.env}); the default path is unchanged and a test checks the switch both ways. Components:
+\begin{itemize}
+\item \textbf{Validity guard}: empty or garbage input scores zero.
+\item \textbf{Capped BM25}: made-up words cannot dominate the lexical channel.
+\item \textbf{LLM-extracted JD skills}: a language model lists the skills in the JD (JD text only, cached); an alias-table fallback covers JDs where it returns none.
+\item \textbf{Stuffing guard}: a bullet that is mostly a list of the JD's words is disabled.
+\item \textbf{Specificity}: subtract half of the mean score the resume earns against three unrelated role postings, so generic content stops raising every score.
+\end{itemize}
 
 \subsection{Data}
-\texttt{0xnbk} (6,374 pairs, score and tier), \texttt{cnamuangtoun} (8,000 pairs, 345 distinct JDs, about 48\% of its resumes also in 0xnbk), \texttt{netsol} (match, mismatch and deliberately invalid inputs), and a screening dataset whose labels behave like noise, used as a control that a method does not invent signal. Evaluation panel: 1,557 pairs (30 JDs from each of the first three, 100 from screening). A separate tuning panel with different JDs is used whenever a parameter is fitted, so the evaluation panel is touched once. Personal details in the datasets are never read.
+\begin{itemize}
+\item \texttt{0xnbk/resume-ats-score-v1-en}: 6,374 pairs, continuous score and tier.
+\item \texttt{cnamuangtoun/resume-job-description-fit}: 8,000 pairs, 3 tiers, only 345 distinct JDs; about 48\% of its resumes also appear in 0xnbk, so the two are not independent.
+\item \texttt{netsol/resume-score-details}: about 1,000 files: matches, mismatches and deliberately invalid or gibberish inputs.
+\item Screening dataset (select/reject): its labels behave like noise and serve as a control that a method does not invent signal.
+\end{itemize}
+Evaluation panel: 1,557 pairs (30 JDs from each of the first three, 100 from screening). A separate tuning panel with different JDs is used whenever a parameter is fitted, so the evaluation panel is touched once. Personal details in the datasets are never read.
 
 \subsection{Metrics}
-\emph{Headline}: mean over datasets of AUC for Good vs No Fit. \emph{Within-job AUC}: the same AUC inside each single JD, averaged; this is what matters when ranking candidates for one job. \emph{Edit tests}: add bullets to a weak resume and measure the score change for relevant bullets (same JD), irrelevant bullets (other JD, matched length), a keyword-stuffed fake bullet, a sentence copied from the JD, and a copy with every fourth word dropped.
+\begin{itemize}
+\item \textbf{Headline AUC}: mean over datasets of the AUC for Good Fit vs No Fit. 0.5 is a coin flip, 1.0 is perfect.
+\item \textbf{Within-job AUC}: the same AUC computed inside each single JD, then averaged. This is what matters when ranking candidates for one job, and it removes differences between JDs.
+\item \textbf{Edit tests}: add bullets to a weak resume and measure the score change in points (out of 100) for relevant bullets (same JD), irrelevant bullets (other JD, matched length), a keyword-stuffed fake bullet, a sentence copied from the JD, and a copy with every fourth word dropped.
+\end{itemize}
 
 \subsection{Protocol}
-Each accept rule was written before its result. Rule~v2: mean within-job AUC up by $\ge 0.005$; headline drop $\le 0.01$; no dataset's within-job AUC down by more than $0.02$; and a padding guard (relevant gain $\ge +0.61$ points, relevant/irrelevant ratio $\ge 5.7\times$). Rejected trials were reverted and still logged.
+Each accept rule was written before its result. Rule~v2: mean within-job AUC up by $\ge 0.005$; headline drop $\le 0.01$; no dataset's within-job AUC down by more than $0.02$; and a padding guard (relevant gain $\ge +0.61$ points, relevant/irrelevant ratio $\ge 5.7\times$). Rejected trials were reverted and still logged. Throughout the charts, \textcolor{base}{grey} marks the original scorer, \textcolor{imp}{blue} the shipped improved scorer, \textcolor{good}{green} kept steps and \textcolor{bad}{red} rejected or failing results.
 
+%--------------------------------------------------------------------
 \section{Results}
-\subsection{Agreement with labels}
-\begin{figure}[h]
+
+\subsection{The original scorer: how it behaved}
+\paragraph{Agreement with labels was weak.}
+Figure~\ref{fig:channels} compares each channel alone with the full product score on the two large datasets. The most informative single channel is the dense one; a plain TF-IDF cosine and a raw embedding cosine do about as well as anything. The full three-channel score, which is what the product shows, is \emph{worse} than dense plus lexical (AUC 0.59 against 0.71 on 0xnbk; Spearman 0.14 against 0.29). The skills channel, 30\% of the score and fed a crude stand-in skill list in this first test, lowered agreement instead of raising it.
+
+\begin{figure}[H]
 \centering
 \begin{tikzpicture}
-\begin{axis}[ybar,width=0.88\linewidth,height=6.2cm,bar width=11pt,
-  ymin=0,ymax=1,ylabel={AUC, Good vs No Fit},
-  symbolic x coords={0xnbk,cnamuangtoun,netsol,screening (noise),Headline},
-  xtick=data,x tick label style={font=\small},enlarge x limits=0.12,
-  legend style={at={(0.5,1.05)},anchor=south,legend columns=2},
-  nodes near coords,every node near coord/.append style={font=\tiny,/pgf/number format/fixed,/pgf/number format/precision=2},
-  extra y ticks={0.5},extra y tick style={grid=major,grid style={dashed,gray}},
-  extra y tick labels={}]
+\begin{axis}[barchart,ymin=0.4,ymax=0.8,ylabel={AUC, Good vs No Fit},bar width=8pt,
+  symbolic x coords={Lexical,Dense,Dense+Lexical,Full (product),TF-IDF,Raw bge cosine},xtick=data,
+  x tick label style={font=\scriptsize,rotate=20,anchor=east},chance]
+\addplot[fill=imp!70] coordinates {(Lexical,0.65)(Dense,0.70)(Dense+Lexical,0.71)(Full (product),0.59)(TF-IDF,0.68)(Raw bge cosine,0.71)};
+\addplot[fill=mid!80] coordinates {(Lexical,0.63)(Dense,0.68)(Dense+Lexical,0.69)(Full (product),0.59)(TF-IDF,0.66)(Raw bge cosine,0.69)};
+\legend{0xnbk,cnamuangtoun}
+\end{axis}
+\end{tikzpicture}
+\caption{Channel ablation of the original scorer. The full product score (0.59 on both datasets) is below every simpler alternative except lexical alone.}\label{fig:channels}
+\end{figure}
+
+\paragraph{Tiers barely separated.}
+On 0xnbk the mean raw score was 0.473 for No Fit, 0.507 for Potential Fit and 0.505 for Good Fit, so Potential and Good were not separated at all (Good-vs-Potential AUC 0.49, a coin flip). Cutting the score into tiers at thresholds fitted on half the data gave macro-F1 0.37 on the other half, and accuracy 45--46\% against 50\% for always guessing the biggest class.
+
+\paragraph{Invalid input scored high.}
+On netsol, gibberish or invalid inputs scored higher than valid ones: AUC of match-versus-invalid was only 0.20--0.23, well below chance. The cause was the lexical channel: rare made-up words received a very large keyword weight (mean lexical score 0.73 for invalid inputs against 0.13 for matches). A gatekeeping scorer that passes garbage is not usable, which motivated the validity guard and capped BM25.
+
+\paragraph{Padding worked as well as real content.}
+Figure~\ref{fig:dose} adds $k=1$ to 5 bullets to weak resumes. If the score tracked relevance, relevant bullets (same JD) should rise clearly faster than irrelevant ones (other JD, same length). On cnamuangtoun the irrelevant curve is \emph{above} the relevant one at every $k$; on 0xnbk relevant bullets pull ahead only slowly (+3.48 against +2.59 at $k=5$), and irrelevant ones still add a lot.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[linechart,title={cnamuangtoun},xlabel={bullets added ($k$)},ylabel={score gain (points)},xtick={1,2,3,4,5},ymin=0,ymax=4]
+\addplot[good,mark=*,thick] coordinates {(1,0.43)(2,1.02)(3,1.40)(4,1.73)(5,2.11)};
+\addplot[bad,mark=square*,thick] coordinates {(1,0.66)(2,1.15)(3,1.57)(4,2.07)(5,2.46)};
+\legend{Relevant,Irrelevant}
+\end{axis}
+\begin{axis}[linechart,at={(0.5\linewidth,0)},title={0xnbk},xlabel={bullets added ($k$)},xtick={1,2,3,4,5},ymin=0,ymax=4]
+\addplot[good,mark=*,thick] coordinates {(1,0.85)(2,1.73)(3,2.27)(4,2.96)(5,3.48)};
+\addplot[bad,mark=square*,thick] coordinates {(1,0.58)(2,1.45)(3,1.84)(4,2.52)(5,2.59)};
+\end{axis}
+\end{tikzpicture}
+\caption{Dose-response of the original scorer. The two curves should separate; on cnamuangtoun they do not.}\label{fig:dose}
+\end{figure}
+
+\paragraph{Keyword stuffing beat a real bullet.}
+A fake ``bullet'' made only of the JD's most frequent words gained +1.19 points on cnamuangtoun and +1.43 on 0xnbk, against +0.43 and +0.85 for a genuine relevant bullet, so the score could be gamed with no real content.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[barchart,ymin=0,ymax=1.8,ylabel={gain from one bullet (points)},
+  symbolic x coords={cnamuangtoun,0xnbk},xtick=data,bar width=18pt,enlarge x limits=0.5]
+\addplot[fill=good!80] coordinates {(cnamuangtoun,0.43)(0xnbk,0.85)};
+\addplot[fill=bad!80] coordinates {(cnamuangtoun,1.19)(0xnbk,1.43)};
+\legend{Genuine relevant bullet,Keyword-stuffed fake bullet}
+\end{axis}
+\end{tikzpicture}
+\caption{Original scorer: the stuffed fake bullet gained more than the genuine one on both datasets.}
+\end{figure}
+
+\paragraph{What was sound.}
+The per-bullet numbers are internally consistent. Figure~\ref{fig:prune} shows pruning: removing the five bullets the scorer flags as harmful raised the score (+1.13, +1.36), removing random bullets lowered it (about $-1$), and removing the bullets it rates most helpful hurt most ($-4.5$, $-4.1$). The app's per-bullet delta matched an independent re-score to within $5\times10^{-5}$ points, and keeping the best 6 bullets chosen by the scorer beat random choice (cnamuangtoun 50.0 vs 42.6; 0xnbk 54.4 vs 47.0). The scorer is therefore a reliable \emph{calculator}; the problem was what it was calculating.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[barchart,ymin=-5.5,ymax=2.5,ylabel={score change (points)},
+  symbolic x coords={cnamuangtoun,0xnbk},xtick=data,bar width=14pt,enlarge x limits=0.5,
+  x axis line style={draw=none},xtick style={draw=none},
+  extra y ticks={0},extra y tick style={grid=major,grid style={black}},extra y tick labels={},
+  x tick label style={yshift=-0.2cm}]
+\addplot[fill=good!80] coordinates {(cnamuangtoun,1.13)(0xnbk,1.36)};
+\addplot[fill=base!80] coordinates {(cnamuangtoun,-1.08)(0xnbk,-0.83)};
+\addplot[fill=bad!80] coordinates {(cnamuangtoun,-4.53)(0xnbk,-4.07)};
+\legend{Flagged harmful,Random,Rated most helpful}
+\end{axis}
+\end{tikzpicture}
+\caption{Removing five bullets of each kind. The ordering is as it should be: harmful $>$ random $>$ most helpful.}\label{fig:prune}
+\end{figure}
+
+\subsection{Expected versus observed}
+Before the experiments we wrote down what a scorer that measures fit should do. Table~\ref{tab:expect} lists each expectation and how the original scorer fared; the last column re-checks the ones the improved path can be tested on.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{p{5.2cm}p{3.6cm}p{3.2cm}}
+\toprule
+Expectation & Original & Improved\\
+\midrule
+A1 Scores rise with the label and beat TF-IDF & Partly: AUC 0.59, worse than TF-IDF 0.66--0.68 & Met on 3 datasets: 0.81--0.85\\
+A2 Relevant additions help steadily & Met & Met (+1.22 at $k=5$)\\
+A3 Irrelevant additions add little & Not met: +2.5 vs +2.1 & Met: +0.19\\
+A4 Stuffed text does not beat a real bullet & Not met: +1.19 vs +0.43 & Met: +0.03 vs +1.22\\
+A5 Harmful $>$ random $>$ helpful on removal & Met & Not re-run\\
+A6 Planted bullets identified & Not met: AUC 0.60--0.64 relevant, 0.42--0.43 irrelevant & Not re-run\\
+A7 Per-bullet delta equals re-score & Met ($5\times10^{-5}$) & Not re-run\\
+A8 Best-first selection beats random & Met & Not re-run\\
+\bottomrule
+\end{tabular}
+\caption{Expected versus observed behaviour. ``Not re-run'' means the check was done only for the original scorer.}\label{tab:expect}
+\end{table}
+
+\subsection{The improved path: agreement with labels}
+Figure~\ref{fig:auc} is the main result. Per dataset, the AUC for Good versus No Fit rose from 0.697 to 0.842 (0xnbk), 0.713 to 0.811 (cnamuangtoun) and 0.231 to 0.854 (netsol); the headline rose from 0.514 to 0.738. The netsol jump is mostly the validity guard, which was tuned on that dataset, so it is not independent evidence: without netsol, the first step gained +0.119 on 0xnbk, +0.031 on cnamuangtoun and +0.014 on screening. Screening staying near chance (0.413 to 0.444) is the correct behaviour for noise labels; if it had risen to 0.8, the method would be inventing signal.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[barchart,ymin=0,ymax=1,ylabel={AUC, Good vs No Fit},
+  symbolic x coords={0xnbk,cnamuangtoun,netsol,screening (noise),Headline},xtick=data,chance]
 \addplot[fill=base] coordinates {(0xnbk,0.697)(cnamuangtoun,0.713)(netsol,0.231)(screening (noise),0.413)(Headline,0.514)};
 \addplot[fill=imp] coordinates {(0xnbk,0.842)(cnamuangtoun,0.811)(netsol,0.854)(screening (noise),0.444)(Headline,0.738)};
 \legend{Original,Improved}
 \end{axis}
 \end{tikzpicture}
-\caption{Original vs improved scorer. Dashed line is chance (0.5). The netsol jump (0.231 to 0.854) comes mainly from the validity guard, which was tuned on that dataset, so it is not independent evidence. Screening stays near chance, which is the correct behaviour for noise labels.}
+\caption{Original versus improved scorer on the evaluation panel. Dashed line: chance (0.5).}\label{fig:auc}
 \end{figure}
 
-\subsection{Resistance to padding and stuffing}
-\begin{figure}[h]
+\paragraph{Which step helped which dataset.}
+Figure~\ref{fig:steps_ds} follows each dataset through the steps that were kept. Step~1 (the whole fix set) lifts 0xnbk and netsol most; step~2b (alias-table skills when the LLM returned none) matters for cnamuangtoun, where 29\% of pairs had no LLM skills, lifting it from 0.744 to 0.791; step~5p (specificity) adds a further +0.026 on 0xnbk and +0.020 on cnamuangtoun. Each dataset gains from a different component, which is why no single change explains the result.
+
+\begin{figure}[H]
 \centering
 \begin{tikzpicture}
-\begin{axis}[ybar,width=0.88\linewidth,height=6.2cm,bar width=11pt,
-  ymin=0,ymax=4.8,ylabel={Score gain (points) for +5 bullets},
-  symbolic x coords={Relevant,Irrelevant,Stuffed fake},xtick=data,
-  enlarge x limits=0.25,
-  legend style={at={(0.5,1.05)},anchor=south,legend columns=3},
-  nodes near coords,every node near coord/.append style={font=\tiny,/pgf/number format/fixed,/pgf/number format/precision=2}]
-\addplot[fill=base] coordinates {(Relevant,4.26)(Irrelevant,3.54)(Stuffed fake,0.73)};
-\addplot[fill=orange!70] coordinates {(Relevant,2.08)(Irrelevant,1.28)(Stuffed fake,0.04)};
-\addplot[fill=imp] coordinates {(Relevant,1.22)(Irrelevant,0.19)(Stuffed fake,0.03)};
-\legend{Original,After alias fallback,Shipped (with specificity)}
+\begin{axis}[linechart,width=0.8\linewidth,height=6.2cm,ymin=0.2,ymax=0.9,ylabel={AUC, Good vs No Fit},
+  symbolic x coords={Original,Step 1,Step 2b,Step 5p},xtick=data,legend style={at={(1.02,0.5)},anchor=west,font=\scriptsize},
+  x tick label style={font=\small}]
+\addplot[mark=*,thick,imp] coordinates {(Original,0.697)(Step 1,0.816)(Step 2b,0.816)(Step 5p,0.842)};
+\addplot[mark=square*,thick,mid] coordinates {(Original,0.713)(Step 1,0.744)(Step 2b,0.791)(Step 5p,0.811)};
+\addplot[mark=triangle*,thick,good] coordinates {(Original,0.231)(Step 1,0.856)(Step 2b,0.856)(Step 5p,0.854)};
+\addplot[mark=diamond*,thick,base] coordinates {(Original,0.413)(Step 1,0.427)(Step 2b,0.427)(Step 5p,0.444)};
+\legend{0xnbk,cnamuangtoun,netsol,screening}
 \end{axis}
 \end{tikzpicture}
-\caption{Padding test on cnamuangtoun. Originally irrelevant bullets earned almost as much as relevant ones (ratio $1.2\times$). Specificity (subtract half the score the resume earns against three unrelated postings) raises the ratio to $6.3\times$ at the cost of shrinking all gains.}
+\caption{Per-dataset AUC through the kept steps. Step 2b changes only cnamuangtoun; step 5p is specificity.}\label{fig:steps_ds}
 \end{figure}
 
-\begin{table}[h]
+\paragraph{Ranking inside one job.}
+Within-job AUC, the number that matters for ordering candidates, is higher still and also improved on all four datasets when specificity was added (Figure~\ref{fig:within}): 0xnbk 0.846 to 0.863, cnamuangtoun 0.942 to 0.951, netsol 0.991 to 1.000 and screening 0.546 to 0.583. The mean over datasets for the shipped scorer is 0.836. Inside a single job the scorer separates good from poor resumes much better than the headline suggests, because the headline also has to compare resumes across different JDs.
+
+\begin{figure}[H]
 \centering
-\begin{tabular}{lrrr}
+\begin{tikzpicture}
+\begin{axis}[barchart,ymin=0.4,ymax=1.05,ylabel={within-job AUC},
+  symbolic x coords={0xnbk,cnamuangtoun,netsol,screening (noise)},xtick=data,bar width=14pt,enlarge x limits=0.2,chance]
+\addplot[fill=mid!70] coordinates {(0xnbk,0.846)(cnamuangtoun,0.942)(netsol,0.991)(screening (noise),0.546)};
+\addplot[fill=imp] coordinates {(0xnbk,0.863)(cnamuangtoun,0.951)(netsol,1.000)(screening (noise),0.583)};
+\legend{Before specificity,With specificity}
+\end{axis}
+\end{tikzpicture}
+\caption{Within-job AUC before and after specificity (step 5 versus step 2b).}\label{fig:within}
+\end{figure}
+
+\subsection{Padding and stuffing after the fix}
+Figure~\ref{fig:pad} repeats the padding test (cnamuangtoun, five bullets) for three versions of the scorer. The original gave irrelevant bullets 83\% of the credit of relevant ones (+3.54 against +4.26, a ratio of $1.2\times$). The alias-fallback version halved both. Specificity then removed almost all credit from irrelevant content: relevant bullets still gain +1.22 points, irrelevant ones +0.19, a ratio of $6.3\times$, and the stuffed fake bullet gains +0.03. The price is that relevant gains shrink as well (from +4.26 to +1.22), so the score moves less per edit; the test cares about the ratio, not the size.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[barchart,ymin=0,ymax=4.9,ylabel={gain for +5 bullets (points)},
+  symbolic x coords={Relevant,Irrelevant,Stuffed fake},xtick=data,bar width=12pt,enlarge x limits=0.25]
+\addplot[fill=base] coordinates {(Relevant,4.26)(Irrelevant,3.54)(Stuffed fake,0.73)};
+\addplot[fill=mid!80] coordinates {(Relevant,2.08)(Irrelevant,1.28)(Stuffed fake,0.04)};
+\addplot[fill=imp] coordinates {(Relevant,1.22)(Irrelevant,0.19)(Stuffed fake,0.03)};
+\legend{Original,Alias fallback,Shipped}
+\end{axis}
+\end{tikzpicture}
+\caption{Padding test on cnamuangtoun. Ratios of relevant to irrelevant gain: $1.2\times$, $1.6\times$, $6.3\times$.}\label{fig:pad}
+\end{figure}
+
+The stuffing and validity guards were thresholded while looking at netsol and the screening data, so they were re-checked on data they were not tuned on (0xnbk and cnamuangtoun, 2,687 pairs, 50,305 bullets). Table~\ref{tab:guards} shows they pass: they almost never fire on genuine text. The caveat is that no labelled ``stuffed'' data exists, so the positives are synthetic.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lr}
 \toprule
-Guard check (data not used to tune) & Result \\
+Check (data not used for tuning) & Result\\
 \midrule
 Genuine bullets wrongly flagged as stuffed & 7 of 50,305 (0.014\%)\\
+Resumes containing a wrongly flagged bullet & 0.22\%\\
 Valid pairs refused by the validity guard & 0 of 2,687\\
-Deliberately stuffed bullets caught & 93.6\% (synthetic positives)\\
+Deliberately stuffed bullets caught & 93.6\% (synthetic)\\
 \bottomrule
 \end{tabular}
+\caption{Out-of-sample check of the guards. Pre-registered pass marks: under 1\% of bullets wrongly flagged and at least 90\% caught.}\label{tab:guards}
 \end{table}
 
-\subsection{Progress by step}
-\begin{figure}[h]
+\subsection{Progress step by step}
+Figure~\ref{fig:progress} lists the headline AUC after each step on the same panel. Three steps were kept and the rest reverted. Step~1 gives the biggest jump (0.514 to 0.711); step~2b adds +0.012; step~5p adds +0.016. Step~5 is shown red because its pre-registered rule failed on the confidence bound (lower end $-0.014$ against a limit of $-0.01$); the owner shipped it as 5p because it is what fixes padding, a result the headline alone does not capture. The other red bars either lose accuracy (local-model skills, alias matching, dense-heavy weights, learned weights, cross-encoder) or break netsol (the two copy defences).
+
+\begin{figure}[H]
 \centering
 \begin{tikzpicture}
 \begin{axis}[xbar,width=0.86\linewidth,height=10.5cm,bar width=7pt,
   xmin=0.45,xmax=0.8,xlabel={Headline AUC on the evaluation panel},
   symbolic y coords={{Step 0 original},{1 improved path},{2a local-model skills},{2b alias fallback},{3 alias matching},{4 dense-heavy weights},{5 specificity},{5p shipped},{10 local deterministic skills},{12 copy guard (trigram)},{D copy detector},{F learned weights},{G cross-encoder blend}},
-  ytick=data,y dir=reverse,y tick label style={font=\scriptsize},
+  ytick={{Step 0 original},{1 improved path},{2a local-model skills},{2b alias fallback},{3 alias matching},{4 dense-heavy weights},{5 specificity},{5p shipped},{10 local deterministic skills},{12 copy guard (trigram)},{D copy detector},{F learned weights},{G cross-encoder blend}},y dir=reverse,y tick label style={font=\scriptsize},bar shift=0pt,
   nodes near coords,every node near coord/.append style={font=\tiny,/pgf/number format/fixed,/pgf/number format/precision=3},
   legend style={at={(0.5,1.04)},anchor=south,legend columns=3},
   extra x ticks={0.7379},extra x tick style={grid=major,grid style={dashed,imp}},extra x tick labels={}]
@@ -123,110 +310,188 @@ Deliberately stuffed bullets caught & 93.6\% (synthetic positives)\\
 \legend{Reference,Kept,Rejected or reverted}
 \end{axis}
 \end{tikzpicture}
-\caption{Headline AUC after each step. Dashed line is the shipped scorer (0.738). Step 5 is shown as rejected because the pre-registered rule failed on its confidence bound (lower end $-0.014$ vs limit $-0.01$); it was shipped as step 5p by owner decision because it fixes the padding problem. Steps 6 and 8 were measured differently (pooling $-0.004$; calibration band covered 66\% of a nominal 80\%) and are not plotted.}
+\caption{Headline AUC after each step. Dashed line: the shipped scorer (0.738). Steps 6 and 8 were measured differently (pooling $-0.004$; calibration band) and are not plotted.}\label{fig:progress}
 \end{figure}
 
-\subsection{Real-resume check (one resume, scored locally)}
-\begin{table}[h]
-\centering
-\begin{tabular}{lrr}
-\toprule
-& Original & Improved\\
-\midrule
-AUC, tech-like vs other JDs (80 JDs) & 0.766 & \textbf{0.930}\\
-Tech-like JDs in top 10 (of 10) & 2 & \textbf{5}\\
-Keyword-stuffed bullet, gain (points) & +2.00 & \textbf{+0.17}\\
-Pasted JD sentence, gain & +2.47 & +2.07\\
-Genuine bullet, gain & +0.13 & +0.12\\
-Irrelevant bullet, gain & +0.25 & +0.19\\
-\bottomrule
-\end{tabular}
-\caption{Owner's resume against 80 public JDs; ``tech-like'' is a keyword proxy for 10 JDs, not a human label.}
-\end{table}
-Ranking and stuffing improve, matching the datasets. The padding result does not reproduce: here the irrelevant bullet earned at least as much as the genuine one.
+\subsection{Check on a real resume}
+All results above use dataset resumes with machine-written labels, so we also scored one real resume (the owner's) against 80 public JDs, locally, with no resume text sent to any model. Only 10 of the 80 JDs are tech-like (chosen by keyword, not by a human), so this is a thin check.
 
-\section{Negative Results}
-\subsection{The open hole: pasting the job description}
-\begin{figure}[h]
+Ranking agrees with the datasets: AUC for tech-like against other JDs rose from 0.766 to 0.930, and 5 of the 10 tech-like JDs were in the top ten, up from 2. The stuffing hole is closed (+2.00 to +0.17). But the dataset result that relevant bullets add six times more than irrelevant ones did \emph{not} reproduce: here an irrelevant bullet gained +0.19 and a genuine bullet +0.12. A likely reason is that the resume already covers the posting's vocabulary so a near-duplicate bullet adds little, but this was not shown. The pasted-JD-sentence gain (+2.07) is large, so the copy hole exists on a real resume too.
+
+\begin{figure}[H]
 \centering
 \begin{tikzpicture}
-\begin{axis}[xbar,width=0.8\linewidth,height=5.2cm,bar width=12pt,
-  xmin=0,xmax=3.5,xlabel={Score gain (points) from adding one bullet, shipped scorer},
+\begin{axis}[barchart,ymin=0,ymax=2.9,ylabel={gain from one bullet (points)},
+  symbolic x coords={Genuine,Irrelevant,Keyword-stuffed,Pasted JD sentence},xtick=data,bar width=16pt,enlarge x limits=0.18]
+\addplot[fill=base] coordinates {(Genuine,0.13)(Irrelevant,0.25)(Keyword-stuffed,2.00)(Pasted JD sentence,2.47)};
+\addplot[fill=imp] coordinates {(Genuine,0.12)(Irrelevant,0.19)(Keyword-stuffed,0.17)(Pasted JD sentence,2.07)};
+\legend{Original,Improved}
+\end{axis}
+\end{tikzpicture}
+\caption{Edit test on a real resume (10 tech-like JDs). Stuffing falls from +2.00 to +0.17; pasting a JD sentence still gains +2.07.}
+\end{figure}
+
+%--------------------------------------------------------------------
+\section{Negative Results}
+
+\subsection{The open hole: pasting the job description}
+Adding one sentence copied from the JD to a weak resume gains +2.88 points under the shipped scorer, against +0.50 for a genuine bullet: $5.8\times$ as much. Dropping every fourth word of the sentence still gains +2.39. A 60-word irrelevant bullet gains +0.47, about the same as a genuine one, and a keyword-stuffed bullet gains only +0.08. The scorer therefore rewards echoing the posting, and a user or an automated rewriter can learn this.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[xbar,width=0.8\linewidth,height=5.4cm,bar width=12pt,
+  xmin=0,xmax=3.6,xlabel={score gain (points) from adding one bullet, shipped scorer},
   symbolic y coords={Genuine same-job bullet,Irrelevant 60-word bullet,Keyword-stuffed bullet,Sentence copied from JD,Copy with every 4th word dropped},
-  ytick=data,y dir=reverse,y tick label style={font=\small},
+  ytick={Genuine same-job bullet,Irrelevant 60-word bullet,Keyword-stuffed bullet,Sentence copied from JD,Copy with every 4th word dropped},bar shift=0pt,y dir=reverse,y tick label style={font=\small},xmajorgrids=true,grid style={gray!25},
   nodes near coords,every node near coord/.append style={font=\tiny,/pgf/number format/fixed,/pgf/number format/precision=2}]
 \addplot[fill=good] coordinates {(0.50,Genuine same-job bullet)};
 \addplot[fill=base] coordinates {(0.47,Irrelevant 60-word bullet)(0.08,Keyword-stuffed bullet)};
 \addplot[fill=bad] coordinates {(2.88,Sentence copied from JD)(2.39,Copy with every 4th word dropped)};
 \end{axis}
 \end{tikzpicture}
-\caption{Gaming test (cnamuangtoun, 60 targets). A pasted JD sentence gains $5.8\times$ a genuine bullet; a lightly edited copy still gains $4.8\times$.}
+\caption{Gaming test (cnamuangtoun, 60 targets, shipped scorer).}
 \end{figure}
 
-A containment detector removes both gains ($+2.88 \to 0.00$), but it flags 7.8\% of netsol bullets, because netsol's ``Good'' resumes are built from JD sentences. Dropping them inverts the dataset:
+\paragraph{A detector exists, but it breaks the benchmark.}
+A first guard ignored bullets whose word-trigrams were mostly contained in the JD; a second, order-agnostic one flagged a bullet when at least 80\% of its content words occurred in a single JD sentence. Both removed the copy gain (+2.88 to 0.00) and the light-edit gain (+2.39 to 0.00) and left genuine gains unchanged (+0.50). On 0xnbk and cnamuangtoun they flag almost nothing (0.00\% and 0.01\% of bullets). But on netsol they flag 7.77\%, because netsol's ``Good'' resumes were generated from the JD text. Removing those bullets inverts the dataset (Figure~\ref{fig:inv}): netsol AUC falls from 0.854 to 0.279 and the headline from 0.738 to about 0.59, failing rule~v2 by a wide margin. Limiting the penalty to two copied bullets per resume does nothing to the copy gain. A third idea, counting a copied bullet only if the rest of the resume corroborates it, was stopped before building, because the check it depends on (netsol AUC without copied bullets) was already known to be 0.279.
 
-\begin{figure}[h]
+\begin{figure}[H]
 \centering
 \begin{tikzpicture}
-\begin{axis}[ybar,width=0.55\linewidth,height=5cm,bar width=16pt,
-  ymin=0,ymax=1,ylabel={netsol AUC},symbolic x coords={Shipped,Copied bullets dropped},xtick=data,
-  nodes near coords,every node near coord/.append style={font=\small,/pgf/number format/fixed,/pgf/number format/precision=3},
-  extra y ticks={0.5},extra y tick style={grid=major,grid style={dashed,gray}},extra y tick labels={}]
+\begin{axis}[barchart,width=0.9\linewidth,ymin=0,ymax=1,ylabel={AUC, Good vs No Fit (netsol)},
+  symbolic x coords={Shipped,Copied bullets dropped},xtick={Shipped,Copied bullets dropped},bar shift=0pt,bar width=26pt,enlarge x limits=0.6,chance]
 \addplot[fill=imp] coordinates {(Shipped,0.854)};
 \addplot[fill=bad] coordinates {(Copied bullets dropped,0.279)};
 \end{axis}
 \end{tikzpicture}
-\caption{The text cannot separate a pasted sentence from a genuine match, so a detector that fixes the hole breaks the dataset (headline $0.738 \to 0.594$, rule v2 fails).}
+\caption{netsol AUC with and without copied bullets. Text overlap cannot separate a pasted sentence from a genuine match in this data.}\label{fig:inv}
 \end{figure}
 
-\subsection{Rejected trials}
-\begin{table}[h]
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[barchart,width=0.9\linewidth,ymin=0,ymax=9,ylabel={bullets flagged as copied (\%)},
+  symbolic x coords={0xnbk,cnamuangtoun,netsol},xtick={0xnbk,cnamuangtoun,netsol},bar shift=0pt,bar width=26pt,enlarge x limits=0.4,
+  every node near coord/.append style={font=\small,/pgf/number format/precision=2}]
+\addplot[fill=base] coordinates {(0xnbk,0.00)(cnamuangtoun,0.01)};
+\addplot[fill=bad] coordinates {(netsol,7.77)};
+\end{axis}
+\end{tikzpicture}
+\caption{Share of bullets of at least 8 words flagged by the containment detector. The dataset where it fires is exactly the one that is built from the JD.}
+\end{figure}
+
+The reading: this is not a detector problem. Distinguishing a pasted sentence from a real match needs information the text does not hold, such as the resume's history or where the text came from.
+
+\subsection{Why the specificity weight stays at 0.5}
+Specificity ranks slightly better within a job at lower weights but gives back most of its padding protection. Figure~\ref{fig:spec} shows the trade-off on the evaluation panel: weight 0.35 raises mean within-job AUC by +0.009 (0.8357 to 0.8450) and weight 0.25 by +0.006, both passing rule~v2's ranking checks, but the relevant-to-irrelevant ratio falls from $6.3\times$ to $2.8\times$ and $2.2\times$, well below the $5.7\times$ guard. The tuning panel adds two warnings: with specificity \emph{off} the tuning-panel score was higher than at 0.5 (headline 0.667 against 0.641), so its effect on ranking is not consistent across panels; and using five unrelated postings instead of three never beat three. Specificity's justification is the padding behaviour, not ranking.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[linechart,width=0.8\linewidth,height=6cm,xlabel={specificity weight},ylabel={relevant / irrelevant gain ratio},
+  xmin=0,xmax=0.6,ymin=0,ymax=7.5,xtick={0,0.25,0.35,0.5},legend style={at={(0.03,0.97)}},
+  nodes near coords,every node near coord/.append style={font=\tiny,/pgf/number format/fixed,/pgf/number format/precision=1,anchor=south west}]
+\addplot[imp,mark=*,thick] coordinates {(0,1.6)(0.25,2.2)(0.35,2.8)(0.5,6.3)};
+\addplot[bad,dashed,no marks] coordinates {(0,5.7)(0.6,5.7)};
+\legend{Measured ratio,Required minimum (5.7)}
+\end{axis}
+\end{tikzpicture}
+\caption{Padding ratio by specificity weight (cnamuangtoun, +5 bullets). Only weight 0.5 clears the guard.}\label{fig:spec}
+\end{figure}
+
+\subsection{Tuning gains that did not transfer}
+Three attempts to improve ranking by fitting on a separate tuning panel and confirming once on the evaluation panel are compared in Figure~\ref{fig:transfer}. Learned channel weights (a grid of 231 weightings) gained +0.009 within-job AUC on the tuning panel and lost 0.0145 on the evaluation panel; the best five weightings were very different mixes within 0.001 of each other, a flat landscape in which the winner is noise. A generic cross-encoder reranker (bge-reranker-base, 0.76 s per pair on CPU) blended at weight 0.1 gained +0.011 on the tuning panel and lost 0.022 on evaluation; on its own it scored at chance (headline 0.512, within-job 0.407), so it carries no usable signal on resume-versus-JD text. Lowering the specificity weight to 0.35 is the one case that transferred for ranking (+0.009 and +0.009), but it failed the padding guard as shown above.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[barchart,ymin=-0.03,ymax=0.02,ylabel={change in within-job AUC},
+  symbolic x coords={Learned weights,Cross-encoder (w=0.1),Specificity 0.35},xtick=data,every node near coord/.append style={font=\tiny,/pgf/number format/fixed,/pgf/number format/precision=3},bar width=18pt,enlarge x limits=0.3,
+  scaled y ticks=false,yticklabel style={/pgf/number format/fixed,/pgf/number format/precision=3},
+  extra y ticks={0},extra y tick style={grid=major,grid style={black}},extra y tick labels={}]
+\addplot[fill=mid!80] coordinates {(Learned weights,0.0091)(Cross-encoder (w=0.1),0.0106)(Specificity 0.35,0.0093)};
+\addplot[fill=bad!80] coordinates {(Learned weights,-0.0145)(Cross-encoder (w=0.1),-0.0224)(Specificity 0.35,0.0093)};
+\legend{Tuning panel,Evaluation panel}
+\end{axis}
+\end{tikzpicture}
+\caption{Gain on the tuning panel against change on the evaluation panel. A real improvement should carry over; the first two did not. (Specificity at 0.35 carried over but fails the padding guard.)}\label{fig:transfer}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[linechart,width=0.8\linewidth,height=6cm,xlabel={reranker blend weight $w$},ylabel={within-job AUC (tuning panel)},
+  xmin=0,xmax=0.5,ymin=0.5,ymax=0.75,xtick={0,0.1,0.2,0.3,0.4,0.5},legend style={at={(0.97,0.97)},anchor=north east}]
+\addplot[imp,mark=*,thick] coordinates {(0,0.6953)(0.1,0.7059)(0.2,0.6731)(0.3,0.6155)(0.4,0.5838)(0.5,0.5600)};
+\legend{(1-w) shipped + w reranker}
+\end{axis}
+\end{tikzpicture}
+\caption{Blending the reranker into the shipped score. A small bump at $w=0.1$ and then a steady decline: more reranker means worse ranking.}
+\end{figure}
+
+\subsection{A language-model review layer does not beat the scorer}
+We added a layer in which a language model reads the JD requirements, finds a supporting resume line for each, and rates the support strong, weak or none; every claim must quote the resume, and a claim whose quote is not in the resume is downgraded (0.8\% of 3,500 claims were). We pre-registered a fusion of $0.7\times$ scorer $+\,0.3\times$ review and tested it on 461 pairs. Figure~\ref{fig:review} shows it failed. The review alone is near chance on three of four datasets (for instance 0.504 on cnamuangtoun), the fusion is worse than the scorer on every dataset (netsol $-0.103$, cnamuangtoun $-0.122$), and mean per-JD AUC also drops (0.871 to 0.842). On screening data the reviewer rated select and reject resumes alike (about 0.86), because it is lenient on text written for the role. The fusion was therefore not adopted. The review stays as a separate, non-scoring explanation (a requirement-by-requirement checklist with quotes), which is its real value.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[barchart,ymin=0.2,ymax=1,ylabel={AUC, Good vs No Fit},bar width=8pt,
+  symbolic x coords={0xnbk,cnamuangtoun,netsol,screening (noise),Headline},xtick=data,chance]
+\addplot[fill=imp] coordinates {(0xnbk,0.664)(cnamuangtoun,0.696)(netsol,0.851)(screening (noise),0.291)(Headline,0.626)};
+\addplot[fill=mid!80] coordinates {(0xnbk,0.594)(cnamuangtoun,0.504)(netsol,0.522)(screening (noise),0.533)(Headline,0.538)};
+\addplot[fill=bad!80] coordinates {(0xnbk,0.641)(cnamuangtoun,0.574)(netsol,0.748)(screening (noise),0.309)(Headline,0.568)};
+\legend{Shipped scorer,Review alone,Fused 0.7/0.3}
+\end{axis}
+\end{tikzpicture}
+\caption{Review layer on a 461-pair subset. Fusing the review lowers every dataset except screening (noise).}\label{fig:review}
+\end{figure}
+
+\subsection{Other rejected trials}
+\begin{table}[H]
 \centering\small
 \begin{tabular}{p{3.0cm}p{7.0cm}p{2.3cm}}
 \toprule
 Trial & Result & Verdict\\
 \midrule
-Skills via local model & Headline $-0.045$; a dataset down 0.058 (extraction model alone moves results by about 0.05) & Rejected\\
-Alias-aware resume matching & Headline $-0.011$, whole interval below zero & Reverted\\
-Dense-heavy weights 0.7/0.2/0.1 & Headline $-0.016$ & Reverted\\
+Skills via local model & Headline $-0.045$; a dataset down 0.058. Re-running extraction with the same model already moves a dataset by about 0.06, larger than most changes tested & Rejected\\
+Alias-aware resume matching & Headline $-0.011$, whole interval below zero; looser matching raised recall faster than separation & Reverted\\
+Dense-heavy weights 0.7/0.2/0.1 & Headline $-0.016$; skills still adds separation once LLM-sourced & Reverted\\
 Top-3 chunk pooling & $-0.004$; within-job AUC down on 3 datasets & Reverted\\
-Calibrated score band & Covers 66\% of a nominal 80\%, 54 points wide on a 70-point range & Not shipped\\
-LLM review fused into score & Headline $0.626 \to 0.568$; review alone near chance on 3 of 4 datasets & Kept only as non-scoring explanation\\
-Deterministic extraction & Cloud model identical on 1 of 30 JDs; local model reproducible but $-0.052$ headline & Not viable\\
-Tune specificity weight & Better within-job ($+0.006$ to $+0.009$) but ratio $6.3\times \to 2.2$--$2.8\times$ & Weight stays 0.5\\
-Learned channel weights (231 grid points) & $+0.009$ on tuning, $-0.0145$ within-job on evaluation; flat landscape & Rejected\\
-Cross-encoder reranker & Alone at chance (0.512); blend $-0.022$ within-job & Rejected\\
-Corroboration-gated copy guard & Stopped at its own pre-registered check (netsol 0.279) & Not built\\
+Calibrated score band & Covers 66\% of a nominal 80\%, 54 points wide on a 70-point label range & Not shipped\\
+Deterministic extraction & Cloud model gave identical lists on 1 of 30 JDs even at temperature 0; local model 95\% but $-0.052$ headline & Not viable; frozen cache used instead\\
 \bottomrule
 \end{tabular}
+\caption{Remaining pre-registered trials that failed.}
 \end{table}
 
+%--------------------------------------------------------------------
 \section{Threats to Validity and Limitations}
 \begin{itemize}
-\item \textbf{Synthetic labels.} Three datasets were written by language models; screening behaves like noise. Agreement means ranking like those labelers, not like recruiters.
-\item \textbf{Overlap and narrowness.} 0xnbk and cnamuangtoun share about 48\% of resumes; cnamuangtoun has 345 JDs; netsol's good resumes are generated from the JD and the validity guard was tuned there.
-\item \textbf{Weak absolute accuracy.} Headline 0.738. Potential vs Good Fit is near chance; score bands are too wide to publish.
-\item \textbf{Setup noise.} The extraction model alone moves the headline by about 0.05, larger than most changes tested. Specificity was shipped despite failing its rule's confidence bound.
-\item \textbf{Real resumes.} One resume, 10 keyword-picked JDs, no human labels; the padding ratio did not reproduce. The adapter splits prose into pseudo-bullets and real layouts may differ.
-\item \textbf{LLM dependence.} Skills come from an LLM reading the JD (never the resume) and depend on which model ran; unseen JDs fall back to an alias table. The review layer was tested end to end only with a stand-in server.
-\item \textbf{Not measured.} Fairness (demographic swaps), non-English text, recruiter agreement, hiring outcomes.
+\item \textbf{Synthetic labels.} Three datasets were written by language models; screening behaves like noise. Agreement means ranking like those labelers, not like recruiters. An LLM reviewer agreeing with LLM labels could be inflated by shared habits, so its failure to beat the scorer is not evidence against LLM judgement in general.
+\item \textbf{Overlap and narrowness.} 0xnbk and cnamuangtoun share about 48\% of resumes; cnamuangtoun has 345 JDs; netsol's good resumes are generated from the JD and the validity guard was tuned there, so several results lean on it.
+\item \textbf{Weak absolute accuracy.} Headline 0.738. Potential versus Good Fit is near chance; score bands are too wide to publish.
+\item \textbf{Setup noise.} The extraction model alone moves the headline by about 0.05, larger than most changes tested. Specificity was shipped despite failing its rule's confidence bound. Edit intervals use 100 targets and one seed.
+\item \textbf{Real resumes.} One resume, 10 keyword-picked JDs, no human labels; the padding ratio did not reproduce. The adapter splits prose into pseudo-bullets, and real layouts with dates and headings may differ.
+\item \textbf{LLM dependence.} Skills come from an LLM reading the JD (never the resume) and depend on which model ran; unseen JDs fall back to an alias table. The review feature was tested end to end only with a stand-in server, not a real model.
+\item \textbf{Not measured.} Fairness (demographic swaps), non-English text, recruiter agreement and hiring outcomes.
 \end{itemize}
 
 \section{Discussion: Strengths of the Approach}
 \begin{itemize}
-\item Deterministic and fast: no model call at scoring time; same input, same number.
-\item Exact explanations: per-bullet delta equals an independent re-score (difference $5\times10^{-5}$); removing flagged-harmful bullets raises the score, removing random ones lowers it.
-\item Privacy: resumes are not sent to hosted models by default; only public JD text reaches an LLM; the optional review verifies every quote against the resume.
-\item Reversible: one switch (\texttt{RBA\_SCORER}, settable in \texttt{.env}); default behaviour unchanged and tested both ways.
-\item Honest protocol: rules fixed in advance, separate tuning panel, noise control, paired edit tests.
-\item Guards generalised: near-zero false positives on data they were not tuned on.
-\item Negative results recorded, which narrows where effort should go.
+\item \textbf{Deterministic and fast.} No model call at scoring time; same input, same number; a toggle rescores in tens of milliseconds.
+\item \textbf{Exact explanations.} The per-bullet delta equals an independent re-score ($5\times10^{-5}$), and the removal advice measurably helps.
+\item \textbf{Privacy.} Resumes are not sent to hosted models by default; only public JD text reaches an LLM; the optional review is local-only and verifies every quote against the resume.
+\item \textbf{Reversible.} One switch, default unchanged, tested both ways.
+\item \textbf{Honest protocol.} Rules fixed in advance, a separate tuning panel, a noise control, paired edit tests.
+\item \textbf{Guards generalise.} Near-zero false positives on data they were not tuned on.
+\item \textbf{Negative results recorded,} which narrows where effort should go.
 \end{itemize}
 
 \section{Future Work}
 \begin{enumerate}
 \item \textbf{Real labels.} Hand-label 30--100 real resume/JD pairs (template: the empty label column in the real-owner ranking CSV). This decides whether the improved path should become the default.
-\item \textbf{Close the copy hole with provenance.} Text alone cannot do it; use resume history, paste provenance, or a test for content the JD does not contain (a number, tool or outcome). Validate on real resumes.
+\item \textbf{Close the copy hole with provenance.} Text alone cannot do it; use resume history, paste provenance, or a test for content the JD does not contain (a number, tool or outcome). Validate on real resumes, since netsol will always push the other way.
 \item \textbf{Better relevance signal.} Weights are not the bottleneck and a generic reranker is at chance; try a small model fine-tuned on resume/JD pairs, which needs the labels from item~1.
 \item \textbf{Stabilise skill extraction.} Keep the frozen cache, compare two models per JD and flag disagreement, or use a fixed skill taxonomy.
 \item \textbf{Separate near-fits.} Add seniority, years and domain signals and test them by within-job AUC.
@@ -236,8 +501,7 @@ Corroboration-gated copy guard & Stopped at its own pre-registered check (netsol
 \end{enumerate}
 
 \section{Conclusion}
-The original scorer was internally consistent but weak at separating good fit from bad and easy to inflate. The improved path is measurably better on three synthetic datasets and on the padding test, the noise control behaves as it should, and one setting switches it on. It is not proven on real resumes, it leaves the copy-the-JD trick open, and many tempting improvements failed under pre-registered rules. The next gain is unlikely to come from re-weighting or off-the-shelf models; it needs real labelled data and knowledge of where a resume's text came from.
-
+The original scorer was internally consistent, an exact calculator, but weak at separating good fit from bad and easy to inflate: stuffing beat real content, irrelevant padding earned nearly as much as relevant content, and gibberish scored high. The improved path fixes these on three synthetic datasets (headline AUC 0.514 to 0.738, padding ratio 1.2$\times$ to 6.3$\times$), the noise control behaves as it should, and one setting switches it on. It is not proven on real resumes, it leaves the copy-the-JD trick open, and many tempting improvements failed under pre-registered rules. The next gain is unlikely to come from re-weighting or off-the-shelf models; it needs real labelled data and knowledge of where a resume's text came from.
 
 \section*{Reproducibility}
 Code, logs and raw results are in the repository under \texttt{v2/benchmarks/}; every trial and its decision are in \texttt{ITERATIONS.md}. Typical commands (run from \texttt{v2/}): \texttt{uv run --extra bench python -m benchmarks.gate --name <run> --scorer improved --ref s5p} for the evaluation panel, \texttt{benchmarks.run\_edits} for the padding guard and \texttt{benchmarks.gaming\_edits} for the copy test. Skill extraction is frozen in \texttt{results/jd\_skills\_cache.json}.

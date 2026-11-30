@@ -457,3 +457,5 @@ Owner's resume scored locally against 80 public JDs (10 tech-like): ranking AUC 
 Added benchmarks/PAPER.txt: results, advantages, limitations and improvement ideas collected from ITERATIONS.md, trace.md and the literature survey. No code or measurement changed; nothing committed yet.
 
 Also added benchmarks/paper.tex (LaTeX version with charts, compiled with tectonic to benchmarks/paper.pdf). Same numbers as PAPER.txt; nothing committed yet.
+
+Rewrote benchmarks/paper.tex with detailed results sections and 20 charts (16 pages); filled previously empty 4.1; pushed to ats-paper.
