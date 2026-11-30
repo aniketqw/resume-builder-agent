@@ -21,6 +21,11 @@ async function boot() {
     reportError(error, 'startup');
   }
 
+  try {
+    const status = await api.reviewStatus();
+    set({ review: { ...state.review, enabled: !!status.enabled } }, { silent: true });
+  } catch { /* older server: no review panel */ }
+
   // Pick up where the last visit left off, if that session is still alive.
   const previous = prefs.lastSession.get();
   if (previous) {

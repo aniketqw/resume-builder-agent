@@ -449,3 +449,6 @@ bge-reranker-base int8, blended at w=0.1 (best on tuning panel, +0.011 there): e
 
 ### Scorer switch in .env
 `RBA_SCORER=default|improved` can now live in `.env` (loaded at server start by `Config.load`); `.env.sample` and the README configuration table document it and the improved-path knobs; `/api/score` returns `scorer` showing which one answered. Test `test_scorer_switch_can_live_in_dotenv` covers it (first version leaked the env var into later tests via `load_dotenv`; fixed with a monkeypatch restore point). Default unchanged.
+
+### Real-resume check and product items
+Owner's resume scored locally against 80 public JDs (10 tech-like): ranking AUC for tech vs other JDs 0.766 default -> 0.930 improved; stuffed bullet +2.00 -> +0.17. The dataset result that a genuine bullet adds far more than an irrelevant one did NOT reproduce on this resume (+0.12 vs +0.19); JD-copy hole confirmed (+2.07). Default stays off. Added: offline CI smoke test, /api/review (opt-in, local-only), workbench review panel (not browser-tested), ruff fixes. Details in benchmarks/ITERATIONS.md.

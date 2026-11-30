@@ -128,7 +128,7 @@ def _jd_array(jd_text: str) -> np.ndarray | None:
 def _score_from_parts(dense: float | None, text: str, jd_text: str,
                       skills: list[str], required: list[str],
                       preferred: list[str], corpus: list[str]) -> tuple[float, dict]:
-    from ..ats import improved          # opt-in: only active when RBA_SCORER=improved
+    from ..ats import improved  # opt-in: only active when RBA_SCORER=improved
     if improved.improved_enabled():
         return improved.score_parts(dense, text, jd_text, skills, required, preferred)
     lexical = bm25_similarity(text, jd_text, corpus=[*corpus, jd_text, text])

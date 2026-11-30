@@ -59,6 +59,8 @@ export const api = {
 
   score:      (body, signal) => request('/api/score',       { method: 'POST', body, signal }),
   scoreBatch: (body, signal) => request('/api/score/batch', { method: 'POST', body, signal }),
+  reviewStatus: ()         => request('/api/review/status'),
+  review:     (body)       => request('/api/review', { method: 'POST', body }),
   attribution:(body, signal) => request('/api/attribution', { method: 'POST', body, signal }),
 
   renderHtml: (body) => request('/api/render/html', { method: 'POST', body }),

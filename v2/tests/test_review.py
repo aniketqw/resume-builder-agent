@@ -53,7 +53,8 @@ def test_local_only_unless_public_or_opted_in(monkeypatch):
 def test_private_resume_never_reaches_a_cloud_model():
     seen = []
     def call(messages, model):
-        seen.append(model); return _out()
+        seen.append(model)
+        return _out()
     review.review_resume(RESUME, JD, public_data=False, call=call)
     assert seen and not any(m.endswith(":cloud") for m in seen)
 
@@ -61,7 +62,8 @@ def test_private_resume_never_reaches_a_cloud_model():
 def test_cached_per_resume_and_jd_and_model():
     calls = []
     def call(messages, model):
-        calls.append(model); return _out()
+        calls.append(model)
+        return _out()
     first = review.review_resume(RESUME, JD, public_data=True, call=call)
     second = review.review_resume(RESUME, JD, public_data=True, call=call)
     assert len(calls) == 1 and second.cached and not first.cached

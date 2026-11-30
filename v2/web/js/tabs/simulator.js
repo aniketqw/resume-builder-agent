@@ -8,6 +8,7 @@ import { state } from '../store.js';
 import { scorecard } from '../components/scorecard.js';
 import { want } from '../scoreclient.js';
 import { githubBox } from '../components/github.js';
+import { reviewBox } from '../components/review.js';
 
 export function simView() {
   if (!state.doc) return onboardingPrompt();
@@ -15,6 +16,7 @@ export function simView() {
     <div class="col">
       ${raw(targetBox())}
       ${raw(scorecard())}
+      ${raw(reviewBox())}
       ${raw(itemsBox())}
       ${raw(githubBox({ compact: true }))}
     </div>

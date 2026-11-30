@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .deps import AppState
-from .routes import documents, github, meta, render, score
+from .routes import documents, github, meta, render, review, score
 
 log = logging.getLogger(__name__)
 
@@ -61,7 +61,7 @@ def create_app(*, testing: bool = False) -> FastAPI:
                   openapi_url="/api/openapi.json")
 
     for router in (meta.router, documents.router, score.router,
-                   render.router, github.router):
+                   review.router, render.router, github.router):
         app.include_router(router, prefix="/api")
 
     @app.exception_handler(ValueError)

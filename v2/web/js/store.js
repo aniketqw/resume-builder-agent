@@ -23,6 +23,8 @@ export const state = {
   showNumbers: true,
   showProvenance: false,
 
+  review: { enabled: false, loading: false, result: null, error: '' },
+
   score: null,            // last base score block from the server
   scorePending: 0,
 

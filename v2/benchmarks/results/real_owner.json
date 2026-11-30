@@ -1,0 +1,38 @@
+{
+ "jds": 80,
+ "tech_like": 10,
+ "ai_like": 1,
+ "default": {
+  "auc_tech_vs_nontech": 0.7657142857142858,
+  "auc_ai_vs_rest": 0.9746835443037974,
+  "mean_tech": 51.601475380806505,
+  "mean_nontech": 46.67455387366382,
+  "mean_ai": 64.68827134704112,
+  "top10_tech_share": 0.2,
+  "top10_ai_share": 0.1
+ },
+ "improved": {
+  "auc_tech_vs_nontech": 0.93,
+  "auc_ai_vs_rest": 0.9746835443037974,
+  "mean_tech": 19.0727851318635,
+  "mean_nontech": 7.392270155827877,
+  "mean_ai": 26.07937837344346,
+  "top10_tech_share": 0.5,
+  "top10_ai_share": 0.1
+ },
+ "edit_gain_points": {
+  "default": {
+   "relevant": 0.13232685917575537,
+   "irrelevant": 0.24796475086569672,
+   "jdcopy": 2.4674253233537664,
+   "stuffed": 1.9996698309969403
+  },
+  "improved": {
+   "relevant": 0.11857617949290677,
+   "irrelevant": 0.18619567955605393,
+   "jdcopy": 2.074641996074941,
+   "stuffed": 0.1746913715656712
+  }
+ },
+ "edit_targets": 10
+}

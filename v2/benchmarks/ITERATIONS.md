@@ -423,3 +423,45 @@ panel at w=0.1 did not transfer. Nothing added to src/.
 None viable: D (copy detector) inverts netsol, E stopped at its pre-registered
 check, F (learned weights) and G (cross-encoder) fail rule v2 on the evaluation
 panel. The shipped scorer is unchanged.
+
+## Real-resume check (owner's resume, scored locally; benchmarks/real_resume.py)
+Resume: fixtures/aniket_agents_clean.txt, scored on this machine only (the LLM
+only ever saw the public job descriptions, via the cached skills). 80 public JDs
+from the evaluation panel; only 10 are tech-like (keyword proxy, not a human
+label) and 1 AI/ML-like, so this is a thin check. Per-JD scores are in
+results/real_owner_ranking.csv with an empty column for hand labels.
+Ranking, tech-like vs other JDs:        default      improved
+  AUC                                    0.766        0.930
+  tech-like JDs in the top 10            2 of 10      5 of 10
+  mean score tech / non-tech            51.6 / 46.7  19.1 / 7.4
+Edits (add one bullet, 10 tech-like JDs; genuine = a bullet from the owner's
+other resume variants, chosen by overlap with the JD):
+                         default   improved
+  genuine bullet          +0.13     +0.12
+  irrelevant bullet       +0.25     +0.19
+  pasted JD sentence      +2.47     +2.07
+  keyword-stuffed         +2.00     +0.17
+Reading:
+ + Ranking improves on a real resume, and the stuffing hole is closed (2.00 -> 0.17).
+ - The "relevant bullet adds 6x more than an irrelevant one" result from the
+   datasets does NOT reproduce here: both scorers give the irrelevant bullet at
+   least as much as the genuine one. Likely causes: this resume already covers the
+   posting's vocabulary (little room left for a near-duplicate bullet) and the
+   "genuine" bullets are close variants of ones already present; not shown to be
+   the cause. It means the dataset edit result should not be quoted as proven for
+   real resumes.
+ - The JD-copy hole is confirmed on a real resume (+2.07).
+Decision: RBA_SCORER stays default-off. One resume and 10 tech JDs cannot justify
+switching the default.
+
+## Product items (done 2026-11-30)
+ - tests/test_scorer_smoke.py: offline (no network, no model) CI guard for the
+   headline directions: relevant resume beats unrelated, relevant bullet adds more than an
+   irrelevant one, stuffed adds ~0, garbage scores 0.
+ - POST /api/review + GET /api/review/status (rba_api/routes/review.py): opt-in
+   (RBA_REVIEW=on), local models only unless RBA_REVIEW_ALLOW_HOSTED=1, claims
+   verified against the resume; tests/test_review_route.py.
+ - Workbench panel (web/js/components/review.js): shown only when the server
+   enables it; button runs the review, shows requirement / quote / reason, lists
+   downgraded claims. Syntax-checked only, not yet exercised in a browser.
+ - Lint: fixed 17 ruff errors left by earlier benchmark work so `ruff check src tests` (CI) passes.

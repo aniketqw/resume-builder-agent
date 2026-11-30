@@ -8,6 +8,19 @@ import { toggleTheme } from './components/theme.js';
 import { toast } from './components/toast.js';
 import { loadDocument, refreshPaper, applyOps, setTarget, previewBody, runImport, loadRepoGraph } from './actions.js';
 
+async function runReview() {
+  set({ review: { ...state.review, loading: true, error: '' } });
+  render();
+  try {
+    const result = await api.review({ session: state.sessionId });
+    set({ review: { ...state.review, loading: false, result, error: '' } });
+  } catch (error) {
+    set({ review: { ...state.review, loading: false, result: null,
+                    error: error?.detail ?? 'the review failed' } });
+  }
+  render();
+}
+
 export function wireEvents() {
   document.addEventListener('click', onClick);
   document.addEventListener('change', onChange);
@@ -42,6 +55,7 @@ function onClick(event) {
     loadDocument(() => api.parse(text, state.sessionId));
     return;
   }
+  if (button.id === 'reviewGo') { runReview(); return; }
   if (button.id === 'ghGo') { startImport(); return; }
   if (button.id === 'ghCancel') { cancelImport(); return; }
   if (button.id === 'dlBundle') { download('/api/export', 'resumes.zip'); return; }

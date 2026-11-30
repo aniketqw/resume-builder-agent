@@ -1,7 +1,7 @@
 """Tests for the opt-in scoring fixes. No network, no embedding model."""
 from rba.ats import improved
-from rba.ats.lexical import bm25_similarity, tokenize
 from rba.ats.corpus import background_corpus
+from rba.ats.lexical import tokenize
 from rba.resume.document import Bullet, Entry, ResumeDoc, Section
 
 JD = ("We need a Python engineer with AWS and Docker experience. "
@@ -88,7 +88,8 @@ def test_capped_bm25_does_not_reward_made_up_words():
 
 
 def test_skills_from_llm_counts_only_evidenced_skills():
-    fake = lambda jd: {"required": ["Python", "Docker"], "preferred": ["Kubernetes"]}
+    def fake(jd):
+        return {"required": ["Python", "Docker"], "preferred": ["Kubernetes"]}
     full = improved.skills_from_llm("Built Python services in Docker containers", JD, extract=fake)
     part = improved.skills_from_llm("Built Python services", JD, extract=fake)
     none = improved.skills_from_llm("Managed a retail store", JD, extract=fake)

@@ -8,8 +8,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from benchmarks import adapter, edits, metrics  # noqa: E402
-from benchmarks.data import _netsol_tier, subsample, Pair  # noqa: E402
+from benchmarks import adapter, edits, metrics
+from benchmarks.data import Pair, _netsol_tier, subsample
 
 TEXT = ("Built a data pipeline in Python and SQL. Reduced latency by 40 percent. "
         "Led a team of five engineers.\nMentored interns on Kubernetes deployment. "
@@ -52,7 +52,8 @@ def test_nearest_length_prefers_closest():
 
 def test_greedy_order_picks_best_each_step():
     value = {0: 1.0, 1: 5.0, 2: 3.0}
-    fn = lambda sel, cands: [sum(value[j] for j in sel) + value[c] for c in cands]
+    def fn(sel, cands):
+        return [sum(value[j] for j in sel) + value[c] for c in cands]
     assert edits.greedy_order(fn, 3, 2) == [1, 2]
 
 

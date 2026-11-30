@@ -249,7 +249,9 @@ def _parse_skill_json(text: str) -> dict | None:
         data = json.loads(m.group(0))
     except ValueError:
         return None
-    clean = lambda xs: [s.strip() for s in xs if isinstance(s, str) and 1 < len(s.strip()) < 60][:15]
+    def clean(xs):
+        return [s.strip() for s in xs if isinstance(s, str) and 1 < len(s.strip()) < 60][:15]
+
     return {"required": clean(data.get("required", [])),
             "preferred": clean(data.get("preferred", []))}
 
@@ -386,7 +388,7 @@ class ImprovedScorer:
         # Any channel the enabled fixes did not replace comes from the
         # default scorer, evaluated on the same (filtered) document.
         if any(feats.get(k) is None for k in ("dense", "lexical", "skills")):
-            base_raw, base = rescore(work, jd_text, required_skills=required_skills,
+            _base_raw, base = rescore(work, jd_text, required_skills=required_skills,
                                      preferred_skills=preferred_skills, cache=self.cache)
             for k in ("dense", "lexical", "skills"):
                 if feats.get(k) is None and not (k == "skills" and f.llm_skills):
@@ -414,12 +416,13 @@ def fit_isotonic(scores, targets) -> dict:
     for b in blocks:
         out.append(b)
         while len(out) > 1 and out[-2][0] > out[-1][0]:
-            m2, w2, lo2, hi2 = out.pop()
-            m1, w1, lo1, hi1 = out.pop()
+            m2, w2, _lo2, hi2 = out.pop()
+            m1, w1, lo1, _hi1 = out.pop()
             out.append([(m1 * w1 + m2 * w2) / (w1 + w2), w1 + w2, lo1, hi2])
     xs, ys = [], []
     for m, _, lo, hi in out:
-        xs += [lo, hi]; ys += [m, m]
+        xs += [lo, hi]
+        ys += [m, m]
     return {"x": xs, "y": ys}
 
 
