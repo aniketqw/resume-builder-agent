@@ -26,17 +26,34 @@ on Public Data: What Got Better, What Did Not, and Why}
 The product scorer fuses embedding similarity, keyword overlap and skills coverage into one 0--100 match score, with no language model at scoring time. We tested it on public resume/job datasets and on controlled edit experiments. The original scorer ranked fit barely above chance (mean Good-vs-No-Fit AUC $0.514$), could be inflated by keyword stuffing, and gave high scores to gibberish. An opt-in ``improved'' path raised the headline AUC to $0.738$ and made irrelevant padding worth about six times less than relevant content. A dozen further ideas were tested against rules written in advance; none was adopted. One weakness remains: pasting a sentence from the job description raises the score about six times more than a genuine bullet. All labels are machine-written, so nothing here shows agreement with recruiters. Every number comes from the logs in \texttt{benchmarks/ITERATIONS.md} and \texttt{trace.md}.
 \end{abstract}
 
-\section{Setup}
-\paragraph{Scorer.} Dense (bge-small cosine, weight 0.5), lexical (BM25, 0.2), skills (weighted coverage of the JD's skills, 0.3); weighted sum, deterministic, with exact leave-one-out per-bullet deltas.
+\section{Introduction}
+Resume builders and applicant-tracking tools show a single ``match score'' between a resume and a job description (JD). Users edit their resume until the number rises, so the score must reward relevance, not length, keyword dumping or copied text. Public evidence on whether such scores do this is thin, and the labels available are mostly machine-written.
 
-\paragraph{Data.} \texttt{0xnbk} (6,374 pairs, score and tier), \texttt{cnamuangtoun} (8,000 pairs, 345 distinct JDs, about 48\% of its resumes also in 0xnbk), \texttt{netsol} (match, mismatch and deliberately invalid inputs), and a screening dataset whose labels behave like noise, used as a control that a method does not invent signal. The evaluation panel has 1,557 pairs; a separate tuning panel is used whenever a parameter is fitted.
+We study one deployed scorer, the ATS scorer of the v2 Resume Builder Agent. It is deterministic, uses no language model at scoring time, and gives exact per-bullet ``what if I remove this'' deltas. We ask two questions: (Q1) does its ranking agree with fit labels on public datasets, and (Q2) when it says a bullet helps, does it help for the right reason?
 
-\paragraph{Metrics.} Headline: mean over datasets of AUC for Good vs No Fit. Within-job AUC: the same AUC inside each single JD, averaged (what matters when ranking candidates for one job). Edit tests: add bullets to a weak resume and measure the score change for relevant, irrelevant, keyword-stuffed and JD-copied bullets.
+\paragraph{Contributions.}
+(1) A measurement of the original scorer on three public datasets plus a noise-label control, and a set of paired edit tests for padding, stuffing and copying. (2) An opt-in improved path whose headline AUC is $0.738$ vs $0.514$, with padding of irrelevant content worth six times less than relevant content. (3) A record of a dozen further ideas, each tested against a rule written before the result; none was adopted, which narrows where effort should go. (4) A weakness that remains open and is shown to be hard to fix from text alone: copying a JD sentence into a resume.
 
-\paragraph{Discipline.} Each accept rule was written before its result. Rule~v2: mean within-job AUC up by $\ge 0.005$, headline drop $\le 0.01$, no dataset's within-job AUC down by more than $0.02$, and a padding guard (relevant gain $\ge +0.61$ points, relevant/irrelevant ratio $\ge 5.7\times$). Rejected trials were reverted and still logged.
+\section{Background and Related Work}
+The scorer's fusion follows the argument of Bruch et al.~\cite{bruch2022} that a convex combination of lexical and dense scores is a strong, simple choice for hybrid retrieval, and its design notes follow the second-place system of the TalentCLEF 2026 resume-ranking task~\cite{talentclef}. The channels use standard components: BM25~\cite{robertson2009} for lexical overlap and the BGE small English embedding model~\cite{bge2023} for semantic similarity. Ranking quality is reported as AUC~\cite{hanley1982}, and confidence intervals use the bootstrap~\cite{efron1993} resampled by JD, since pairs sharing a JD are not independent.
 
-\section{What got better}
+\section{Method and Experimental Design}
+\subsection{The scorer under test}
+Dense (bge-small cosine between the JD and resume chunks, averaged; weight 0.5), lexical (BM25 against a background corpus; 0.2) and skills (weighted coverage of the JD's skills; 0.3) are combined by a weighted sum; channels that are unavailable share their weight among the rest. The result is deterministic and bit-exact, so the number shown beside a bullet is a true re-score.
 
+\subsection{The improved path}
+Enabled by one setting (\texttt{RBA\_SCORER=improved}, default off, readable from \texttt{.env}); the default path is unchanged and a test checks the switch both ways. Components: a \emph{validity guard} that scores empty or garbage input as zero; \emph{capped BM25} so made-up words cannot dominate; \emph{LLM-extracted JD skills} (JD text only, cached) with an alias-table fallback when none are found; a \emph{stuffing guard} that disables keyword-dump bullets; and \emph{specificity}, which subtracts half of the mean score the resume earns against three unrelated role postings.
+
+\subsection{Data}
+\texttt{0xnbk} (6,374 pairs, score and tier), \texttt{cnamuangtoun} (8,000 pairs, 345 distinct JDs, about 48\% of its resumes also in 0xnbk), \texttt{netsol} (match, mismatch and deliberately invalid inputs), and a screening dataset whose labels behave like noise, used as a control that a method does not invent signal. Evaluation panel: 1,557 pairs (30 JDs from each of the first three, 100 from screening). A separate tuning panel with different JDs is used whenever a parameter is fitted, so the evaluation panel is touched once. Personal details in the datasets are never read.
+
+\subsection{Metrics}
+\emph{Headline}: mean over datasets of AUC for Good vs No Fit. \emph{Within-job AUC}: the same AUC inside each single JD, averaged; this is what matters when ranking candidates for one job. \emph{Edit tests}: add bullets to a weak resume and measure the score change for relevant bullets (same JD), irrelevant bullets (other JD, matched length), a keyword-stuffed fake bullet, a sentence copied from the JD, and a copy with every fourth word dropped.
+
+\subsection{Protocol}
+Each accept rule was written before its result. Rule~v2: mean within-job AUC up by $\ge 0.005$; headline drop $\le 0.01$; no dataset's within-job AUC down by more than $0.02$; and a padding guard (relevant gain $\ge +0.61$ points, relevant/irrelevant ratio $\ge 5.7\times$). Rejected trials were reverted and still logged.
+
+\section{Results}
 \subsection{Agreement with labels}
 \begin{figure}[h]
 \centering
@@ -128,7 +145,7 @@ Irrelevant bullet, gain & +0.25 & +0.19\\
 \end{table}
 Ranking and stuffing improve, matching the datasets. The padding result does not reproduce: here the irrelevant bullet earned at least as much as the genuine one.
 
-\section{What did not get better}
+\section{Negative Results}
 \subsection{The open hole: pasting the job description}
 \begin{figure}[h]
 \centering
@@ -184,7 +201,7 @@ Corroboration-gated copy guard & Stopped at its own pre-registered check (netsol
 \end{tabular}
 \end{table}
 
-\section{Limitations}
+\section{Threats to Validity and Limitations}
 \begin{itemize}
 \item \textbf{Synthetic labels.} Three datasets were written by language models; screening behaves like noise. Agreement means ranking like those labelers, not like recruiters.
 \item \textbf{Overlap and narrowness.} 0xnbk and cnamuangtoun share about 48\% of resumes; cnamuangtoun has 345 JDs; netsol's good resumes are generated from the JD and the validity guard was tuned there.
@@ -195,7 +212,7 @@ Corroboration-gated copy guard & Stopped at its own pre-registered check (netsol
 \item \textbf{Not measured.} Fairness (demographic swaps), non-English text, recruiter agreement, hiring outcomes.
 \end{itemize}
 
-\section{Advantages}
+\section{Discussion: Strengths of the Approach}
 \begin{itemize}
 \item Deterministic and fast: no model call at scoring time; same input, same number.
 \item Exact explanations: per-bullet delta equals an independent re-score (difference $5\times10^{-5}$); removing flagged-harmful bullets raises the score, removing random ones lowers it.
@@ -206,7 +223,7 @@ Corroboration-gated copy guard & Stopped at its own pre-registered check (netsol
 \item Negative results recorded, which narrows where effort should go.
 \end{itemize}
 
-\section{How it can be improved}
+\section{Future Work}
 \begin{enumerate}
 \item \textbf{Real labels.} Hand-label 30--100 real resume/JD pairs (template: the empty label column in the real-owner ranking CSV). This decides whether the improved path should become the default.
 \item \textbf{Close the copy hole with provenance.} Text alone cannot do it; use resume history, paste provenance, or a test for content the JD does not contain (a number, tool or outcome). Validate on real resumes.
@@ -220,5 +237,18 @@ Corroboration-gated copy guard & Stopped at its own pre-registered check (netsol
 
 \section{Conclusion}
 The original scorer was internally consistent but weak at separating good fit from bad and easy to inflate. The improved path is measurably better on three synthetic datasets and on the padding test, the noise control behaves as it should, and one setting switches it on. It is not proven on real resumes, it leaves the copy-the-JD trick open, and many tempting improvements failed under pre-registered rules. The next gain is unlikely to come from re-weighting or off-the-shelf models; it needs real labelled data and knowledge of where a resume's text came from.
+
+
+\section*{Reproducibility}
+Code, logs and raw results are in the repository under \texttt{v2/benchmarks/}; every trial and its decision are in \texttt{ITERATIONS.md}. Typical commands (run from \texttt{v2/}): \texttt{uv run --extra bench python -m benchmarks.gate --name <run> --scorer improved --ref s5p} for the evaluation panel, \texttt{benchmarks.run\_edits} for the padding guard and \texttt{benchmarks.gaming\_edits} for the copy test. Skill extraction is frozen in \texttt{results/jd\_skills\_cache.json}.
+
+\begin{thebibliography}{9}
+\bibitem{bruch2022} S.~Bruch, S.~Gai, A.~Ingber. An Analysis of Fusion Functions for Hybrid Retrieval. arXiv:2210.11934, 2022.
+\bibitem{talentclef} TalentCLEF 2026, Task~A (resume ranking). arXiv:2606.31692.
+\bibitem{robertson2009} S.~Robertson, H.~Zaragoza. The Probabilistic Relevance Framework: BM25 and Beyond. Foundations and Trends in Information Retrieval 3(4), 2009.
+\bibitem{bge2023} S.~Xiao et al. C-Pack: Packaged Resources To Advance General Chinese Embedding (BGE models). arXiv:2309.07597, 2023.
+\bibitem{hanley1982} J.~Hanley, B.~McNeil. The Meaning and Use of the Area under a Receiver Operating Characteristic Curve. Radiology 143(1), 1982.
+\bibitem{efron1993} B.~Efron, R.~Tibshirani. An Introduction to the Bootstrap. Chapman \& Hall, 1993.
+\end{thebibliography}
 
 \end{document}
