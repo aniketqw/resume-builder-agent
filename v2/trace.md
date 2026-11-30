@@ -452,3 +452,8 @@ bge-reranker-base int8, blended at w=0.1 (best on tuning panel, +0.011 there): e
 
 ### Real-resume check and product items
 Owner's resume scored locally against 80 public JDs (10 tech-like): ranking AUC for tech vs other JDs 0.766 default -> 0.930 improved; stuffed bullet +2.00 -> +0.17. The dataset result that a genuine bullet adds far more than an irrelevant one did NOT reproduce on this resume (+0.12 vs +0.19); JD-copy hole confirmed (+2.07). Default stays off. Added: offline CI smoke test, /api/review (opt-in, local-only), workbench review panel (not browser-tested), ruff fixes. Details in benchmarks/ITERATIONS.md.
+
+## 2026-12-01: write-up
+Added benchmarks/PAPER.txt: results, advantages, limitations and improvement ideas collected from ITERATIONS.md, trace.md and the literature survey. No code or measurement changed; nothing committed yet.
+
+Also added benchmarks/paper.tex (LaTeX version with charts, compiled with tectonic to benchmarks/paper.pdf). Same numbers as PAPER.txt; nothing committed yet.

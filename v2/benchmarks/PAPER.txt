@@ -1,0 +1,337 @@
+=====================================================================
+MEASURING AND IMPROVING A RESUME-vs-JOB-DESCRIPTION MATCH SCORER
+ON PUBLIC DATA: RESULTS, ADVANTAGES, LIMITATIONS, NEXT STEPS
+=====================================================================
+Scope: the v2 Resume Builder Agent ATS scorer (v2/src/rba/ats/).
+Source of every number: v2/benchmarks/ITERATIONS.md, v2/trace.md,
+v2/benchmarks/LITERATURE_SURVEY.txt and v2/benchmarks/results/.
+Nothing here is new measurement; this file only collects and interprets.
+
+---------------------------------------------------------------------
+1. ABSTRACT
+---------------------------------------------------------------------
+The product scorer fuses three signals (embedding similarity, keyword
+overlap, skills coverage) into one 0-100 match score, with no language
+model at scoring time. We tested it against public resume/job datasets
+and against controlled edit experiments. The original scorer ranked fit
+barely better than chance (mean Good-vs-No-Fit AUC 0.514), could be
+inflated by keyword stuffing, and gave HIGH scores to gibberish input.
+An opt-in "improved" path (RBA_SCORER=improved) raised the headline AUC
+to 0.738 and cut the benefit of padding with irrelevant bullets from
+"almost as good as relevant ones" to a 6.3x gap in favour of relevant
+ones. Many further ideas (alias-aware matching, reweighting, pooling,
+calibration bands, an LLM review layer, deterministic extraction,
+specificity tuning, copy detection, learned weights, a cross-encoder)
+were each tested against rules written in advance; none was adopted. One real weakness remains unfixed: pasting a sentence
+from the job description into a resume raises the score about six times
+more than a genuine bullet. A check on one real resume agrees with the
+direction of the dataset results but does not reproduce all of them.
+All labels are synthetic, so none of this shows agreement with real
+recruiters.
+
+---------------------------------------------------------------------
+2. WHAT WAS MEASURED, AND HOW
+---------------------------------------------------------------------
+2.1 The scorer
+  Dense 0.5 (bge-small embedding cosine, resume chunks averaged),
+  lexical 0.2 (BM25 against a background corpus), skills 0.3 (weighted
+  Jaccard coverage of the JD's skills). Weighted sum, deterministic,
+  bit-exact per-bullet "what if I remove this" deltas.
+
+2.2 Data (public, all labels machine-written)
+  0xnbk/resume-ats-score-v1-en   6,374 pairs, continuous score + tier
+  cnamuangtoun/resume-job-description-fit   8,000 pairs, 3 tiers,
+                                 only 345 distinct JDs; ~48% of its
+                                 resumes also appear in 0xnbk (not
+                                 independent)
+  netsol/resume-score-details    ~1,000 files: match, mismatch, and
+                                 deliberately invalid/gibberish inputs
+  AzharAli05 screening data      select/reject labels that behave like
+                                 noise; used as a control that a method
+                                 does not invent signal
+  Evaluation panel: 1,557 pairs (30 JDs each from the first three,
+  100 JDs from screening). A separate tuning panel (different JDs) is
+  used whenever a parameter is fitted, so the evaluation panel is
+  touched once.
+
+2.3 Metrics
+  Headline: mean over datasets of AUC for Good Fit vs No Fit.
+  Within-job AUC: the same AUC computed inside each single JD, then
+  averaged. This is what matters for ranking candidates for one job.
+  Edit tests: add k bullets to a weak resume and measure the score
+  change for relevant bullets, irrelevant bullets, a keyword-stuffed
+  fake bullet, a sentence copied from the JD ("gaming").
+
+2.4 Method discipline
+  Each trial's accept rule was written before its result was seen.
+  Rule v2: mean within-job AUC up by >= 0.005; headline AUC drop
+  <= 0.01; no dataset's within-job AUC down by > 0.02; and the padding
+  guard (relevant gain >= +0.61 points, relevant/irrelevant ratio
+  >= 5.7x) must hold. Rejected trials were reverted and still logged.
+
+---------------------------------------------------------------------
+3. WHAT THE ORIGINAL SCORER DID (baseline findings)
+---------------------------------------------------------------------
+  - Agreement with labels was weak. Best Spearman 0.29 on 0xnbk. A
+    plain TF-IDF cosine or a raw embedding cosine did about as well.
+  - The full three-channel score was WORSE than dense+lexical alone
+    (0xnbk Spearman 0.14 vs 0.29): the skills channel, fed a crude
+    stand-in skill list, lowered agreement.
+  - Tiers barely separated: mean raw score 0.47 / 0.51 / 0.51 for
+    No / Potential / Good. Potential and Good were not separated.
+  - Gibberish and invalid inputs on netsol scored HIGHER than valid
+    ones (match-vs-invalid AUC 0.20-0.23, below chance). Rare made-up
+    words received huge keyword weight.
+  - Padding worked: adding irrelevant bullets raised the score nearly
+    as much as relevant ones (cnamuangtoun +2.5 vs +2.1 at k=5), and a
+    keyword-stuffed fake bullet beat a genuine one (+1.19 vs +0.43).
+  - What WAS sound: the per-bullet leave-one-out numbers are exact
+    (differ from an independent re-score by 5e-5), "remove the
+    flagged-harmful bullets" raises the score while removing random
+    ones lowers it, and best-first bullet selection beats random.
+
+---------------------------------------------------------------------
+4. RESULTS OF THE IMPROVEMENTS THAT WERE KEPT
+---------------------------------------------------------------------
+Opt-in path RBA_SCORER=improved (default off). Components:
+  validity guard (refuse empty/garbage input, score 0), capped BM25
+  (made-up words cannot dominate), JD skills extracted by an LLM from
+  the JD text only (cached), alias-table fallback when no LLM skills,
+  stuffing guard (keyword-dump bullets are disabled), and specificity
+  (subtract 0.5 x the mean score the resume gets against 3 unrelated
+  role postings).
+
+4.1 Headline and per-dataset AUC, Good vs No Fit (evaluation panel)
+  Dataset            Original    Improved
+  0xnbk                0.697      0.842
+  cnamuangtoun         0.713      0.811
+  netsol               0.231      0.854
+  screening (noise)    0.413      0.444
+  Headline             0.514      0.738
+  Step-1 95% interval for the first jump: +0.056 to +0.287.
+  Caution: most of the first gain is netsol, where the validity guard
+  was tuned, so that part is not independent evidence. Without netsol
+  the first step gains +0.119 (0xnbk), +0.031, +0.014.
+  Screening staying near chance is the expected, healthy result for a
+  noise-labelled control.
+
+4.2 Padding behaviour (cnamuangtoun, +5 bullets, score points)
+                          Original  Alias fallback  Shipped
+  relevant bullets          +4.26        +2.08        +1.22
+  irrelevant bullets        +3.54        +1.28        +0.19
+  relevant / irrelevant      1.2x         1.6x         6.3x
+  stuffed fake bullet       +0.73        +0.04        +0.03
+  Specificity is what moves the ratio from 1.6x to 6.3x. It was
+  rejected by its pre-registered rule (lower CI bound -0.014 vs limit
+  -0.01) and shipped by an explicit owner decision because it fixes the
+  padding problem it targets.
+
+4.3 Guard checks on data they were not tuned on (0xnbk+cnamuangtoun)
+  Genuine bullets wrongly flagged as stuffed: 7 / 50,305 (0.014%).
+  Valid pairs refused by the validity guard: 0 / 2,687.
+  Deliberately stuffed bullets caught: 93.6%. (The stuffed examples
+  are synthetic; no labelled "stuffed" data exists.)
+
+4.4 Real-resume check (one resume, scored on this machine only)
+  80 public JDs; 10 tech-like (keyword proxy, not human labels).
+                                    Original   Improved
+  AUC, tech-like vs other JDs         0.766      0.930
+  tech-like JDs in top 10             2 of 10    5 of 10
+  keyword-stuffed bullet gain         +2.00      +0.17
+  pasted-JD-sentence gain             +2.47      +2.07
+  genuine bullet gain                 +0.13      +0.12
+  irrelevant bullet gain              +0.25      +0.19
+  The ranking and stuffing results agree with the datasets. The
+  "relevant beats irrelevant 6x" result did NOT reproduce: here the
+  irrelevant bullet gained at least as much as the genuine one.
+  Possible cause (not shown): this resume already covers the posting's
+  vocabulary, so a near-duplicate bullet adds little.
+
+---------------------------------------------------------------------
+5. WHAT WAS TRIED AND REJECTED (all logged, none shipped)
+---------------------------------------------------------------------
+  Step 2a  Route skill extraction through project LLM clients: headline
+           -0.045 / -0.008, a dataset down 0.058. Finding: which model
+           extracts the skills moves the headline by about 0.05-0.06.
+  Step 3   Alias-aware matching of skills in the resume: -0.011, whole
+           interval below zero. Looser matching raised recall faster
+           than separation.
+  Step 4   Dense-heavier weights 0.7/0.2/0.1: -0.016.
+  Step 6   Top-3 chunk pooling for the dense channel: -0.004.
+  Step 8   Calibrated score band (10th-90th percentile): coverage 66%
+           of a nominal 80%, band 54 points wide on a ~70-point label
+           range. Too wide and still over-confident.
+  Step 9   LLM review fused into the score (0.7 x score + 0.3 x review,
+           461 pairs): headline 0.626 -> 0.568; every pre-registered
+           condition failed. The review alone was near chance on three
+           of four datasets (e.g. cnamuangtoun 0.504), and the reviewer
+           was lenient on resumes written for the role. Kept only as a
+           separate, non-scoring explanation (quotes verified, 0.8% of
+           claims were downgraded because the quote was not in the
+           resume).
+  Trial A  Deterministic extraction: the cloud model gave identical
+           lists on 1 of 30 JDs even at temperature 0; the local model
+           95%, but the local model costs 0.052 headline AUC.
+           Reproducibility comes from the frozen, committed cache
+           instead.
+  Trial B  Tune specificity weight/postings: lower weights rank slightly
+           better inside a job (+0.006 to +0.009) but give back most of
+           the padding protection (ratio 6.3x -> 2.2-2.8x). Weight stays
+           0.5. On the tuning panel, specificity OFF actually scored
+           higher, so its value rests on padding, not ranking.
+  Trial C/D  JD-copy defences (see 6.1): trigram test and a semantic
+           containment test both removed the copy gain (+2.88 -> 0.00)
+           but inverted netsol (AUC 0.854 -> 0.279) and failed the gate
+           (headline 0.738 -> 0.59).
+  Trial E  Gate the copy guard on corroboration: stopped at its
+           pre-registered check (netsol 0.279 without copied bullets).
+  Trial F  Learned channel weights (231-point grid): +0.009 on the
+           tuning panel, -0.0145 within-job on the evaluation panel;
+           flat landscape, FAIL.
+  Trial G  Local cross-encoder (bge-reranker-base int8, 0.76 s per
+           pair): alone at chance (headline 0.512, within-job 0.407);
+           blended at 0.1 lost 0.022 within-job on evaluation. FAIL.
+
+---------------------------------------------------------------------
+6. LIMITATIONS
+---------------------------------------------------------------------
+6.1 Known, unfixed gaming hole
+  Copying one sentence from the JD into a resume gains +2.88 points
+  (cnamuangtoun) / +2.07 (real resume); a genuine bullet gains +0.50.
+  Dropping every 4th word still gains +2.39. A detector exists and
+  works on the edit test, but netsol's "Good" resumes are themselves
+  built from JD sentences, so any rule that discounts JD-copied text
+  also discounts the dataset's best matches. The data cannot tell a
+  pasted sentence from a genuine match. The scorer therefore rewards
+  echoing the posting, and a user (or an automated rewriter) can learn
+  this.
+
+6.2 Labels are synthetic
+  0xnbk, cnamuangtoun and netsol labels were written by language
+  models; screening labels behave like noise. Agreement shows the
+  scorer ranks like those labelers, not like recruiters or hiring
+  outcomes. An LLM reviewer agreeing with LLM labels could be inflated
+  by shared habits; its failure to beat the scorer is therefore not
+  evidence against LLM judgement in general.
+
+6.3 Datasets overlap and are narrow
+  0xnbk and cnamuangtoun share ~48% of resumes. cnamuangtoun has 345
+  JDs. netsol's "good" resumes were generated from the JD, which also
+  makes it an easy and slightly artificial test. Several results lean
+  on netsol, and the validity guard was tuned there.
+
+6.4 Weak absolute performance
+  Even the improved headline is 0.738. Potential-vs-Good Fit is still
+  near chance (original 0.49-0.54). Score bands are too wide to publish.
+  Single-number scores should be read as rough ordering, not accuracy.
+
+6.5 Tuning and noise
+  Some shipped choices were not accepted by the pre-registered rule
+  (specificity, CI lower bound). The extraction model alone moves the
+  headline by ~0.05, larger than most changes tested, so small gains
+  are within the noise of the setup. Intervals on small edit effects
+  are wide (100 targets, one seed).
+
+6.6 Edits, structure and real resumes
+  The adapter splits prose into pseudo-bullets; real resumes with
+  dates, headings and sections may behave differently. The edit
+  results were obtained on dataset resumes, and the one real-resume
+  check does not reproduce the 6x relevant-vs-irrelevant result
+  (section 4.4). It had 1 resume and 10 tech-like JDs picked by
+  keyword, with no human labels.
+
+6.7 Dependence on an LLM at one step
+  The improved path uses LLM-extracted JD skills (JD text only, never
+  resumes). Results depend on which model produced the cached lists;
+  a JD never seen before needs the model, or falls back to the alias
+  table. The review feature is local-only unless explicitly allowed
+  to use hosted models, and has been tested end to end only with a
+  stand-in server, not a real model.
+
+6.8 Not measured
+  No fairness or demographic-swap test, no non-English text, no
+  recruiter study, no hiring-outcome data, and the full test suite
+  was not re-run after the last fixes (the affected tests, lint and
+  syntax checks pass).
+
+---------------------------------------------------------------------
+7. ADVANTAGES OF THE APPROACH
+---------------------------------------------------------------------
+  + Deterministic and fast: no model call at scoring time, same input
+    gives the same number, a toggle rescores in tens of milliseconds.
+  + Exact explanations: the per-bullet delta is a true re-score, not an
+    approximation (difference 5e-5). Removal advice measurably helps.
+  + Privacy: resumes are never sent to a hosted model by default; only
+    public JD text goes to an LLM for skills; the optional review layer
+    is local-only by default and verifies every quoted line against the
+    resume.
+  + Measured, reversible changes: every change is opt-in behind one
+    switch (RBA_SCORER, settable in .env), the default path is
+    unchanged and covered by a test in both directions, and rejected
+    ideas are recorded so they are not repeated.
+  + Honest evaluation protocol: rules fixed before results, a separate
+    tuning panel, a noise-label control, paired edit tests, and the
+    limits of each result written next to it.
+  + Guards that held out of sample: validity and stuffing guards had
+    near-zero false positives on data they were not tuned on.
+  + Documented negative results: a dozen plausible improvements were
+    ruled out with evidence, which narrows where effort should go.
+
+---------------------------------------------------------------------
+8. HOW IT CAN BE IMPROVED
+---------------------------------------------------------------------
+Ordered by expected value, each with how to check it.
+
+  1. Real labels. Collect ~30-100 real resume/JD pairs labelled by a
+     human (a template exists: results/real_owner_ranking.csv with an
+     empty label column). Re-run the ranking check. This is the only
+     way to know whether any number here means anything for real
+     users, and it decides whether RBA_SCORER should become the default.
+  2. Fix the JD-copy hole with information the text alone lacks. The
+     data cannot separate a pasted sentence from a real match, so use
+     what a product has: the candidate's resume history (what was added
+     since the last version), edit provenance (text pasted from the JD
+     panel), or a semantic test of whether a bullet says anything the
+     JD does not (e.g. contains a number, tool or outcome not in the
+     JD). Validate on real resumes, since netsol will always push the
+     other way.
+  3. A better relevance signal inside the scorer. The channel weights
+     are not the bottleneck (flat landscape, Trial F), and a generic
+     reranker is at chance (Trial G). Candidates: fine-tune a small
+     bi-encoder or cross-encoder on resume/JD pairs, or a model trained
+     on matching rather than web passages. Requires labels from item 1
+     to avoid learning the synthetic labelers' habits.
+  4. Stabilise skill extraction. Freeze and version the cache (done),
+     score the same JD with two models and flag disagreement, or use a
+     fixed, curated skill taxonomy so the headline stops depending on
+     which model ran.
+  5. Rank Potential vs Good. Tiers beyond "fit / not fit" are near
+     chance. Either stop showing fine distinctions or add signals that
+     differ between near-fits (seniority, years of experience, domain
+     match), tested on within-job AUC.
+  6. Honest score presentation. Show a coarse band or a rank among
+     public postings instead of a single decimal number; the 80% band
+     tested here was too wide, so use qualitative buckets.
+  7. Fairness and robustness checks. Demographic-swap and
+     formatting-variant tests, and non-English text, before any
+     gatekeeping use.
+  8. Review layer. Evaluate with a real local model and a small
+     human-judged sample of its "supported/missing" claims before
+     promoting it; keep it separate from the score unless it beats
+     the pre-registered fusion bar.
+  9. Broader real-resume evidence. More than one resume and labelled,
+     non-keyword JD sets, to settle whether the padding ratio holds
+     on real resumes.
+
+---------------------------------------------------------------------
+9. CONCLUSION
+---------------------------------------------------------------------
+The original scorer was internally consistent but weak at telling good
+fit from bad, and easy to inflate. The improved path is measurably
+better on three synthetic datasets and on the padding test, with the
+noise control behaving as it should, and it is switchable with one
+setting. It is not proven on real resumes, it leaves the copy-the-JD
+trick open, and several tempting improvements did not hold up. The
+next gain is unlikely to come from re-weighting or off-the-shelf
+models; it needs real labelled data and information about where a
+resume's text came from.
