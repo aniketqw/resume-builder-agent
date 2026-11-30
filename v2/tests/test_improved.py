@@ -146,3 +146,19 @@ def test_distractors_are_deterministic_and_unrelated():
     assert a == b and len(a) == improved.SPEC_K
     mine = set(tokenize(jd))
     assert all(len(mine & set(tokenize(d))) / len(mine | set(tokenize(d))) <= 0.35 for d in a)
+
+
+def test_scorer_switch_can_live_in_dotenv(tmp_path, monkeypatch):
+    """RBA_SCORER in .env is honoured: Config.load (run at server start) reads it."""
+    import shutil
+
+    from rba.config import Config
+    shutil.copy(Config.load().path, tmp_path / "config.yaml")
+    (tmp_path / ".env").write_text("RBA_SCORER=improved\n")
+    monkeypatch.setenv("RBA_ROOT", str(tmp_path))
+    # register a restore point first: load_dotenv writes os.environ directly
+    monkeypatch.setenv("RBA_SCORER", "x")
+    monkeypatch.delenv("RBA_SCORER")
+    assert not improved.improved_enabled()
+    Config.load()
+    assert improved.improved_enabled()

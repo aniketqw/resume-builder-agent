@@ -120,6 +120,10 @@ sent with that one request and are never stored.
 
 | Variable | Default | What it does |
 |---|---|---|
+| `RBA_SCORER` | `default` | `improved` turns on the measured-better ATS scorer (validity guard, capped BM25, LLM-extracted JD skills, stuffing guard, specificity). Put it in `.env` or the environment; unset or `default` = the original scorer. `/api/score` reports which one answered in `scorer`. See `benchmarks/ITERATIONS.md` for the numbers (headline AUC 0.514 to 0.738 on the benchmark panel; not yet checked on real labelled resumes). |
+| `RBA_SPECIFICITY` | `on` | With `RBA_SCORER=improved`, `off` disables the unrelated-posting baseline subtraction. |
+| `RBA_SKILLS_FALLBACK` | `alias` | With `RBA_SCORER=improved`, `off` disables the alias-table skills used when the LLM gave none. |
+| `RBA_SKILL_MODELS` | `glm-5.3:cloud,llama3.1:latest` | Ollama models that read the JD for skills. The JD text goes to them: use only `llama3.1:latest` for private postings. |
 | `RBA_ONNX_THREADS` | `1` | ONNX intra-op threads. Set to 4 on a real machine. |
 | `RBA_EMBED_BATCH` | `4` | Texts per embedding chunk. A **memory** limit, not a speed knob — it keeps peak RSS flat within a call. 16 is safe in the 2 GB container. |
 | `RBA_REQUIRE_DENSE` | unset | When set, the server refuses to start if the embedding model did not load, instead of serving scores missing half their weight. |

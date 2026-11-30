@@ -10,6 +10,7 @@ import time
 
 from fastapi import APIRouter, HTTPException, Request
 
+from rba.ats import improved
 from rba.ats.batch import BatchStats, Candidate, score_many
 from rba.ats.fusion import CHANNEL_WEIGHTS, ordinal_band
 from rba.resume.attribution import attribute
@@ -113,6 +114,7 @@ async def score_one(request: Request, body: ScoreRequest) -> dict:
     payload = _block(scored[0])
     payload["signature"] = signature(doc)
     payload["delta_basis"] = "raw"
+    payload["scorer"] = "improved" if improved.improved_enabled() else "default"
     if synthetic is not None:
         payload["target"] = synthetic.to_dict()
     if session is not None:

@@ -446,3 +446,6 @@ Grid of 231 weightings fitted on the tuning panel; best gains only +0.009 within
 
 ### Trial G (local cross-encoder channel) -- rejected
 bge-reranker-base int8, blended at w=0.1 (best on tuning panel, +0.011 there): evaluation panel within-job -0.022, headline -0.050, rule v2 FAIL. The reranker alone scores at chance (0.512). Nothing added to src/. D-G all rejected; shipped scorer unchanged.
+
+### Scorer switch in .env
+`RBA_SCORER=default|improved` can now live in `.env` (loaded at server start by `Config.load`); `.env.sample` and the README configuration table document it and the improved-path knobs; `/api/score` returns `scorer` showing which one answered. Test `test_scorer_switch_can_live_in_dotenv` covers it (first version leaked the env var into later tests via `load_dotenv`; fixed with a monkeypatch restore point). Default unchanged.
